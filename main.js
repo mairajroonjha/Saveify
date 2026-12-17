@@ -1,5 +1,9 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, Notification, Tray, Menu } = require('electron');
 
+if (process.platform === 'win32') {
+    app.setAppUserModelId('com.saveify.app');
+}
+
 // Optimize memory usage (saves 50MB - 100MB RAM)
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128 --expose-gc');
@@ -515,7 +519,7 @@ function createMainWindow() {
         height: 700,
         minWidth: 480,
         minHeight: 500,
-        title: "Apna Downloader",
+        title: "Saveify",
         icon: path.join(__dirname, 'src', 'icon.png'), // we will create a placeholder or generate one
         show: !startHidden,
         webPreferences: {
@@ -559,7 +563,7 @@ function createAuthWindow() {
         width: 420,
         height: 520,
         resizable: false,
-        title: "Login - Apna Downloader",
+        title: "Login - Saveify",
         icon: path.join(__dirname, 'src', 'icon.png'),
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -582,7 +586,7 @@ function createTray() {
     
     const contextMenu = Menu.buildFromTemplate([
         { 
-            label: 'Open Apna Dowanloader', 
+            label: 'Open Saveify', 
             click: () => {
                 if (mainWindow) {
                     mainWindow.show();
@@ -603,7 +607,7 @@ function createTray() {
         }
     ]);
     
-    tray.setToolTip('Apna Dowanloader');
+    tray.setToolTip('Saveify');
     tray.setContextMenu(contextMenu);
     
     tray.on('click', () => {
@@ -718,8 +722,8 @@ function createProgressWindow(downloadId) {
 
 let ipcServer = null;
 const PIPE_PATH = process.platform === 'win32'
-    ? '\\\\.\\pipe\\apna-downloader-ipc'
-    : path.join(app.getPath('temp'), 'apna-downloader-ipc.sock');
+    ? '\\\\.\\pipe\\saveify-ipc'
+    : path.join(app.getPath('temp'), 'saveify-ipc.sock');
 
 function startIpcServer() {
     if (process.platform !== 'win32') {
@@ -941,8 +945,8 @@ function setupNativeMessaging() {
 
     try {
         const userDataPath = app.getPath('userData');
-        const manifestPath = path.join(userDataPath, 'com.apnadownloader.app.json');
-        const batPath = path.join(userDataPath, 'apna-downloader-native.bat');
+        const manifestPath = path.join(userDataPath, 'com.saveify.app.json');
+        const batPath = path.join(userDataPath, 'saveify-native.bat');
         const hostJsPath = path.join(userDataPath, 'native-host.js');
         const exePath = app.getPath('exe');
 
@@ -951,7 +955,7 @@ function setupNativeMessaging() {
         // 1. Write native-host.js
         const hostJsContent = `
 const net = require('net');
-const PIPE_PATH = "\\\\\\\\.\\\\pipe\\\\apna-downloader-ipc";
+const PIPE_PATH = "\\\\\\\\.\\\\pipe\\\\saveify-ipc";
 
 let inputBuffer = Buffer.alloc(0);
 process.stdin.on('data', (chunk) => {
@@ -1017,8 +1021,8 @@ function handleMessage(msg) {
         // 3. Write manifest file
         const escapedBatPath = batPath.replace(/\\/g, '\\\\');
         const manifestContent = {
-            name: "com.apnadownloader.app",
-            description: "Apna Downloader Native Messaging Host",
+            name: "com.saveify.app",
+            description: "Saveify Native Messaging Host",
             path: escapedBatPath,
             type: "stdio",
             allowed_origins: [
@@ -1031,8 +1035,8 @@ function handleMessage(msg) {
 
         // 4. Register in registry for Chrome & Edge
         const { exec } = require('child_process');
-        const chromeRegKey = 'HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.apnadownloader.app';
-        const edgeRegKey = 'HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.apnadownloader.app';
+        const chromeRegKey = 'HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.saveify.app';
+        const edgeRegKey = 'HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.saveify.app';
         
         exec(`reg add "${chromeRegKey}" /ve /t REG_SZ /d "${manifestPath}" /f`, (err) => {
             if (err) console.error('[Native Messaging] Failed Chrome reg add:', err);
@@ -1121,7 +1125,7 @@ if (!gotTheLock) {
             if (process.platform === 'win32') {
                 const { exec } = require('child_process');
                 const runKey = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
-                const valueNames = ['electron.app.Apna Dowanloader', 'electron.app.apna-downloader', 'Apna Dowanloader', 'apna-downloader'];
+                const valueNames = ['electron.app.Saveify', 'electron.app.saveify', 'Saveify', 'saveify', 'electron.app.Apna Dowanloader', 'electron.app.apna-downloader', 'Apna Dowanloader', 'apna-downloader'];
                 
                 valueNames.forEach(valName => {
                     exec(`reg query "${runKey}" /v "${valName}"`, (err, stdout, stderr) => {
@@ -1367,7 +1371,7 @@ ipcMain.handle('start-google-auth', async () => {
                         <html>
                         <body style="font-family: sans-serif; text-align: center; padding-top: 50px; background-color: #0b0f19; color: #f3f4f6;">
                             <h2 style="color: #10b981;">Authentication Successful!</h2>
-                            <p>You have signed in successfully. You can close this tab and return to Apna Downloader.</p>
+                            <p>You have signed in successfully. You can close this tab and return to Saveify.</p>
                             <script>setTimeout(() => window.close(), 3000);</script>
                         </body>
                         </html>

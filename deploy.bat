@@ -1,5 +1,5 @@
 @echo off
-echo Deploying Apna Downloader Backend to Cloudflare Workers...
+echo Deploying Saveify Backend to Cloudflare Workers...
 cd /d "d:\apna dowanloader\backend"
 npx wrangler deploy
 echo.

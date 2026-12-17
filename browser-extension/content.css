@@ -1,4 +1,4 @@
-#apna-grabber-btn {
+#saveify-grabber-btn {
     position: absolute !important;
     z-index: 2147483647 !important; /* Force to show on top of everything, including fullscreen video players */
     display: inline-flex !important;
@@ -21,12 +21,12 @@
     pointer-events: auto !important;
 }
 
-#apna-grabber-btn:hover {
+#saveify-grabber-btn:hover {
     /* Stable IDM-like feel without scaling jitter */
     filter: brightness(1.02) !important;
 }
 
-.apna-btn-main {
+.saveify-btn-main {
     display: flex !important;
     align-items: center !important;
     gap: 4px !important;
@@ -35,19 +35,19 @@
     cursor: pointer !important;
 }
 
-.apna-btn-main span {
+.saveify-btn-main span {
     color: #e62200 !important;
     font-weight: bold !important;
     text-shadow: 0.5px 0.5px 0px #ffffff !important;
 }
 
-.apna-btn-main:hover {
+.saveify-btn-main:hover {
     background-color: rgba(255, 255, 255, 0.35) !important;
 }
 
-.apna-btn-arrow,
-.apna-btn-help,
-.apna-btn-close {
+.saveify-btn-arrow,
+.saveify-btn-help,
+.saveify-btn-close {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -69,19 +69,19 @@
     user-select: none !important;
 }
 
-.apna-btn-arrow svg {
+.saveify-btn-arrow svg {
     fill: #333333 !important;
     filter: none !important;
 }
 
-.apna-btn-arrow:hover,
-.apna-btn-help:hover {
+.saveify-btn-arrow:hover,
+.saveify-btn-help:hover {
     background: linear-gradient(to bottom, #ffffff 0%, #edf2f7 45%, #cbd5e1 100%) !important;
     filter: brightness(1.03) !important;
 }
 
-.apna-btn-arrow:active,
-.apna-btn-help:active {
+.saveify-btn-arrow:active,
+.saveify-btn-help:active {
     border-top: 1.5px solid #8095a8 !important;
     border-left: 1.5px solid #8095a8 !important;
     border-right: 1.5px solid #ffffff !important;
@@ -90,12 +90,12 @@
     padding-left: 1px !important;
 }
 
-.apna-btn-close {
+.saveify-btn-close {
     font-size: 14px !important;
     line-height: 1 !important;
 }
 
-.apna-btn-close:hover {
+.saveify-btn-close:hover {
     background: #ef4444 !important;
     border-top: 1.5px solid #fca5a5 !important;
     border-left: 1.5px solid #fca5a5 !important;
@@ -104,7 +104,7 @@
     color: #ffffff !important;
 }
 
-.apna-btn-close:active {
+.saveify-btn-close:active {
     border-top: 1.5px solid #991b1b !important;
     border-left: 1.5px solid #991b1b !important;
     border-right: 1.5px solid #fca5a5 !important;
@@ -113,21 +113,21 @@
     padding-left: 1px !important;
 }
 
-#apna-grabber-btn svg {
+#saveify-grabber-btn svg {
     margin: 0 !important;
     padding: 0 !important;
     vertical-align: middle !important;
 }
 
 /* Visibility transition classes */
-.apna-grabber-visible {
+.saveify-grabber-visible {
     opacity: 1 !important;
     transform: translateY(0) !important;
     pointer-events: auto !important;
     visibility: visible !important;
 }
 
-.apna-grabber-hidden {
+.saveify-grabber-hidden {
     opacity: 0 !important;
     transform: translateY(-8px) !important;
     pointer-events: none !important;
@@ -135,7 +135,7 @@
 }
 
 /* DROPDOWN MENU */
-#apna-grabber-dropdown {
+#saveify-grabber-dropdown {
     position: absolute !important;
     z-index: 2147483647 !important;
     background-color: rgba(17, 24, 39, 0.95) !important;
@@ -149,21 +149,21 @@
     transition: opacity 0.15s ease, transform 0.15s ease !important;
 }
 
-.apna-dropdown-hidden {
+.saveify-dropdown-hidden {
     display: none !important;
     opacity: 0 !important;
     transform: translateY(-4px) !important;
     pointer-events: none !important;
 }
 
-.apna-dropdown-visible {
+.saveify-dropdown-visible {
     display: block !important;
     opacity: 1 !important;
     transform: translateY(0) !important;
     pointer-events: auto !important;
 }
 
-.apna-dropdown-item {
+.saveify-dropdown-item {
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
@@ -177,7 +177,7 @@
     width: 100% !important;
 }
 
-.apna-dropdown-item:hover {
+.saveify-dropdown-item:hover {
     background-color: rgba(255, 255, 255, 0.06) !important;
     color: #ffffff !important;
 }
@@ -190,7 +190,7 @@
     width: 16px !important;
 }
 
-.apna-dropdown-divider {
+.saveify-dropdown-divider {
     height: 1px !important;
     background-color: rgba(255, 255, 255, 0.08) !important;
     margin: 6px 0 !important;
@@ -201,7 +201,7 @@
    ========================================================================== */
 
 /* 1. Classic Light / Bright IDM Style */
-#apna-grabber-btn.theme-light {
+#saveify-grabber-btn.theme-light {
     background: linear-gradient(to bottom, #fbfcfd 0%, #eef3f9 35%, #dce6f3 50%, #c5d7ed 70%, #d8e5f5 100%) !important;
     border-top: 1.5px solid #ffffff !important;
     border-left: 1.5px solid #ffffff !important;
@@ -210,14 +210,14 @@
     outline: 1px solid #4a5c6e !important;
 }
 
-#apna-grabber-btn.theme-light .apna-btn-main span {
+#saveify-grabber-btn.theme-light .saveify-btn-main span {
     color: #e62200 !important;
     text-shadow: 0.5px 0.5px 0px #ffffff !important;
 }
 
-#apna-grabber-btn.theme-light .apna-btn-arrow,
-#apna-grabber-btn.theme-light .apna-btn-help,
-#apna-grabber-btn.theme-light .apna-btn-close {
+#saveify-grabber-btn.theme-light .saveify-btn-arrow,
+#saveify-grabber-btn.theme-light .saveify-btn-help,
+#saveify-grabber-btn.theme-light .saveify-btn-close {
     background: linear-gradient(to bottom, #ffffff 0%, #e2e8f0 40%, #cbd5e1 100%) !important;
     border-top: 1.5px solid #ffffff !important;
     border-left: 1.5px solid #ffffff !important;
@@ -226,12 +226,12 @@
     color: #333333 !important;
 }
 
-#apna-grabber-btn.theme-light .apna-btn-arrow svg {
+#saveify-grabber-btn.theme-light .saveify-btn-arrow svg {
     fill: #333333 !important;
 }
 
 /* 2. Dark Retro IDM Style */
-#apna-grabber-btn.theme-dark {
+#saveify-grabber-btn.theme-dark {
     background: linear-gradient(to bottom, #2d3748 0%, #1e293b 50%, #0f172a 100%) !important;
     border-top: 1.5px solid #475569 !important;
     border-left: 1.5px solid #475569 !important;
@@ -241,14 +241,14 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5) !important;
 }
 
-#apna-grabber-btn.theme-dark .apna-btn-main span {
+#saveify-grabber-btn.theme-dark .saveify-btn-main span {
     color: #ef4444 !important; /* Brighter red for dark mode */
     text-shadow: 0.5px 0.5px 0px #000000 !important;
 }
 
-#apna-grabber-btn.theme-dark .apna-btn-arrow,
-#apna-grabber-btn.theme-dark .apna-btn-help,
-#apna-grabber-btn.theme-dark .apna-btn-close {
+#saveify-grabber-btn.theme-dark .saveify-btn-arrow,
+#saveify-grabber-btn.theme-dark .saveify-btn-help,
+#saveify-grabber-btn.theme-dark .saveify-btn-close {
     background: linear-gradient(to bottom, #334155 0%, #1e293b 50%, #0f172a 100%) !important;
     border-top: 1.5px solid #475569 !important;
     border-left: 1.5px solid #475569 !important;
@@ -257,24 +257,24 @@
     color: #cbd5e1 !important;
 }
 
-#apna-grabber-btn.theme-dark .apna-btn-arrow svg {
+#saveify-grabber-btn.theme-dark .saveify-btn-arrow svg {
     fill: #cbd5e1 !important;
 }
 
-#apna-grabber-btn.theme-dark .apna-btn-arrow:hover,
-#apna-grabber-btn.theme-dark .apna-btn-help:hover {
+#saveify-grabber-btn.theme-dark .saveify-btn-arrow:hover,
+#saveify-grabber-btn.theme-dark .saveify-btn-help:hover {
     background: linear-gradient(to bottom, #475569 0%, #334155 50%, #1e293b 100%) !important;
 }
 
-#apna-grabber-btn.theme-dark .apna-btn-arrow:active,
-#apna-grabber-btn.theme-dark .apna-btn-help:active {
+#saveify-grabber-btn.theme-dark .saveify-btn-arrow:active,
+#saveify-grabber-btn.theme-dark .saveify-btn-help:active {
     border-top: 1.5px solid #020617 !important;
     border-left: 1.5px solid #020617 !important;
     border-right: 1.5px solid #475569 !important;
     border-bottom: 1.5px solid #475569 !important;
 }
 
-#apna-grabber-btn.theme-dark .apna-btn-close:hover {
+#saveify-grabber-btn.theme-dark .saveify-btn-close:hover {
     background: #ef4444 !important;
     border-top: 1.5px solid #fca5a5 !important;
     border-left: 1.5px solid #fca5a5 !important;
@@ -283,7 +283,7 @@
     color: #ffffff !important;
 }
 
-#apna-grabber-btn.theme-dark .apna-btn-close:active {
+#saveify-grabber-btn.theme-dark .saveify-btn-close:active {
     border-top: 1.5px solid #991b1b !important;
     border-left: 1.5px solid #991b1b !important;
     border-right: 1.5px solid #fca5a5 !important;
@@ -291,7 +291,7 @@
 }
 
 /* 3. Glassmorphic Retro IDM Style */
-#apna-grabber-btn.theme-glass {
+#saveify-grabber-btn.theme-glass {
     background: rgba(30, 41, 59, 0.65) !important;
     border-top: 1.5px solid rgba(255, 255, 255, 0.25) !important;
     border-left: 1.5px solid rgba(255, 255, 255, 0.25) !important;
@@ -303,14 +303,14 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
 }
 
-#apna-grabber-btn.theme-glass .apna-btn-main span {
+#saveify-grabber-btn.theme-glass .saveify-btn-main span {
     color: #ef4444 !important;
     text-shadow: 0.5px 0.5px 0px rgba(0,0,0,0.5) !important;
 }
 
-#apna-grabber-btn.theme-glass .apna-btn-arrow,
-#apna-grabber-btn.theme-glass .apna-btn-help,
-#apna-grabber-btn.theme-glass .apna-btn-close {
+#saveify-grabber-btn.theme-glass .saveify-btn-arrow,
+#saveify-grabber-btn.theme-glass .saveify-btn-help,
+#saveify-grabber-btn.theme-glass .saveify-btn-close {
     background: rgba(255, 255, 255, 0.1) !important;
     border-top: 1.5px solid rgba(255, 255, 255, 0.2) !important;
     border-left: 1.5px solid rgba(255, 255, 255, 0.2) !important;
@@ -320,24 +320,24 @@
     backdrop-filter: blur(4px) !important;
 }
 
-#apna-grabber-btn.theme-glass .apna-btn-arrow svg {
+#saveify-grabber-btn.theme-glass .saveify-btn-arrow svg {
     fill: #f1f5f9 !important;
 }
 
-#apna-grabber-btn.theme-glass .apna-btn-arrow:hover,
-#apna-grabber-btn.theme-glass .apna-btn-help:hover {
+#saveify-grabber-btn.theme-glass .saveify-btn-arrow:hover,
+#saveify-grabber-btn.theme-glass .saveify-btn-help:hover {
     background: rgba(255, 255, 255, 0.2) !important;
 }
 
-#apna-grabber-btn.theme-glass .apna-btn-arrow:active,
-#apna-grabber-btn.theme-glass .apna-btn-help:active {
+#saveify-grabber-btn.theme-glass .saveify-btn-arrow:active,
+#saveify-grabber-btn.theme-glass .saveify-btn-help:active {
     border-top: 1.5px solid rgba(0, 0, 0, 0.3) !important;
     border-left: 1.5px solid rgba(0, 0, 0, 0.3) !important;
     border-right: 1.5px solid rgba(255, 255, 255, 0.2) !important;
     border-bottom: 1.5px solid rgba(255, 255, 255, 0.2) !important;
 }
 
-#apna-grabber-btn.theme-glass .apna-btn-close:hover {
+#saveify-grabber-btn.theme-glass .saveify-btn-close:hover {
     background: rgba(239, 68, 68, 0.8) !important;
     border-top: 1.5px solid rgba(255, 255, 255, 0.3) !important;
     border-left: 1.5px solid rgba(255, 255, 255, 0.3) !important;
@@ -345,26 +345,26 @@
     border-bottom: 1.5px solid rgba(153, 27, 27, 0.8) !important;
 }
 
-#apna-grabber-dropdown.theme-light {
+#saveify-grabber-dropdown.theme-light {
     background-color: #ffffff !important;
     border-color: rgba(0, 0, 0, 0.08) !important;
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12) !important;
 }
 
-#apna-grabber-dropdown.theme-light .apna-dropdown-item {
+#saveify-grabber-dropdown.theme-light .saveify-dropdown-item {
     color: #334155 !important;
 }
 
-#apna-grabber-dropdown.theme-light .apna-dropdown-item:hover {
+#saveify-grabber-dropdown.theme-light .saveify-dropdown-item:hover {
     background-color: rgba(0, 0, 0, 0.04) !important;
     color: #e62200 !important;
 }
 
-#apna-grabber-dropdown.theme-light .apna-dropdown-divider {
+#saveify-grabber-dropdown.theme-light .saveify-dropdown-divider {
     background-color: rgba(0, 0, 0, 0.06) !important;
 }
 
-#apna-grabber-dropdown.theme-glass {
+#saveify-grabber-dropdown.theme-glass {
     background-color: rgba(15, 23, 42, 0.7) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
     backdrop-filter: blur(16px) !important;
@@ -372,7 +372,7 @@
 }
 
 /* Mass grabber dialog overlay styles */
-#apna-mass-grabber-dialog {
+#saveify-mass-grabber-dialog {
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
@@ -385,7 +385,7 @@
     justify-content: center !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-overlay {
+#saveify-mass-grabber-dialog .saveify-mass-overlay {
     position: absolute !important;
     top: 0 !important;
     left: 0 !important;
@@ -395,7 +395,7 @@
     backdrop-filter: blur(4px) !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-modal {
+#saveify-mass-grabber-dialog .saveify-mass-modal {
     position: relative !important;
     width: 600px !important;
     max-width: 90% !important;
@@ -411,7 +411,7 @@
     color: #f8fafc !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-header {
+#saveify-mass-grabber-dialog .saveify-mass-header {
     display: flex !important;
     justify-content: space-between !important;
     align-items: center !important;
@@ -420,7 +420,7 @@
     background: rgba(30, 41, 59, 0.5) !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-title {
+#saveify-mass-grabber-dialog .saveify-mass-title {
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
@@ -428,18 +428,18 @@
     font-weight: 600 !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-close {
+#saveify-mass-grabber-dialog .saveify-mass-close {
     font-size: 24px !important;
     cursor: pointer !important;
     color: #94a3b8 !important;
     line-height: 1 !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-close:hover {
+#saveify-mass-grabber-dialog .saveify-mass-close:hover {
     color: #f8fafc !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-filters {
+#saveify-mass-grabber-dialog .saveify-mass-filters {
     display: flex !important;
     gap: 8px !important;
     padding: 12px 20px !important;
@@ -448,7 +448,7 @@
     flex-wrap: wrap !important;
 }
 
-#apna-mass-grabber-dialog .apna-filter-chip {
+#saveify-mass-grabber-dialog .saveify-filter-chip {
     padding: 4px 12px !important;
     font-size: 12px !important;
     font-weight: 500 !important;
@@ -460,18 +460,18 @@
     user-select: none !important;
 }
 
-#apna-mass-grabber-dialog .apna-filter-chip:hover {
+#saveify-mass-grabber-dialog .saveify-filter-chip:hover {
     color: #f8fafc !important;
     background: #475569 !important;
 }
 
-#apna-mass-grabber-dialog .apna-filter-chip.active {
+#saveify-mass-grabber-dialog .saveify-filter-chip.active {
     background: #e62200 !important;
     color: #ffffff !important;
     border-color: #ef4444 !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-list-header {
+#saveify-mass-grabber-dialog .saveify-mass-list-header {
     display: flex !important;
     justify-content: space-between !important;
     align-items: center !important;
@@ -482,14 +482,14 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-list-header label {
+#saveify-mass-grabber-dialog .saveify-mass-list-header label {
     display: flex !important;
     align-items: center !important;
     gap: 6px !important;
     cursor: pointer !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-list {
+#saveify-mass-grabber-dialog .saveify-mass-list {
     flex: 1 !important;
     overflow-y: auto !important;
     padding: 10px 20px !important;
@@ -498,7 +498,7 @@
     gap: 8px !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-item {
+#saveify-mass-grabber-dialog .saveify-mass-item {
     display: flex !important;
     align-items: flex-start !important;
     padding: 10px 12px !important;
@@ -508,11 +508,11 @@
     transition: background 0.15s !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-item:hover {
+#saveify-mass-grabber-dialog .saveify-mass-item:hover {
     background: #334155 !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-item label {
+#saveify-mass-grabber-dialog .saveify-mass-item label {
     display: flex !important;
     align-items: flex-start !important;
     gap: 12px !important;
@@ -520,19 +520,19 @@
     cursor: pointer !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-item input[type="checkbox"] {
+#saveify-mass-grabber-dialog .saveify-mass-item input[type="checkbox"] {
     margin-top: 4px !important;
     cursor: pointer !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-item-details {
+#saveify-mass-grabber-dialog .saveify-mass-item-details {
     display: flex !important;
     flex-direction: column !important;
     gap: 2px !important;
     min-width: 0 !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-item-text {
+#saveify-mass-grabber-dialog .saveify-mass-item-text {
     font-size: 13px !important;
     font-weight: 500 !important;
     color: #f8fafc !important;
@@ -541,7 +541,7 @@
     text-overflow: ellipsis !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-item-url {
+#saveify-mass-grabber-dialog .saveify-mass-item-url {
     font-size: 11px !important;
     color: #64748b !important;
     white-space: nowrap !important;
@@ -549,7 +549,7 @@
     text-overflow: ellipsis !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-footer {
+#saveify-mass-grabber-dialog .saveify-mass-footer {
     display: flex !important;
     justify-content: flex-end !important;
     gap: 12px !important;
@@ -558,7 +558,7 @@
     background: rgba(30, 41, 59, 0.5) !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-footer button {
+#saveify-mass-grabber-dialog .saveify-mass-footer button {
     padding: 8px 16px !important;
     font-size: 13px !important;
     font-weight: 600 !important;
@@ -568,21 +568,21 @@
     border: none !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-btn-cancel {
+#saveify-mass-grabber-dialog .saveify-mass-btn-cancel {
     background: #334155 !important;
     color: #cbd5e1 !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-btn-cancel:hover {
+#saveify-mass-grabber-dialog .saveify-mass-btn-cancel:hover {
     background: #475569 !important;
     color: #f8fafc !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-btn-download {
+#saveify-mass-grabber-dialog .saveify-mass-btn-download {
     background: #e62200 !important;
     color: #ffffff !important;
 }
 
-#apna-mass-grabber-dialog .apna-mass-btn-download:hover {
+#saveify-mass-grabber-dialog .saveify-mass-btn-download:hover {
     background: #ff2900 !important;
 }

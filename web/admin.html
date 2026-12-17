@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Apna Downloader - Admin Panel</title>
+    <title>Saveify - Admin Panel</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="alternate icon" type="image/png" href="favicon.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
     <script>
@@ -302,7 +303,7 @@
     <header>
         <div class="nav-container">
             <a href="index.html" class="logo">
-                <i class="fa-solid fa-cloud-arrow-down"></i> Apna Downloader
+                <img src="icon.png" alt="Saveify Logo" style="width: 30px; height: 30px; border-radius: 7px; object-fit: cover;"> Save<span style="color: #00d2e8;">ify</span>
             </a>
             <nav id="navbar">
                 <a href="index.html" onclick="closeMobileMenu()">Features</a>
@@ -552,7 +553,7 @@
                     <form id="add-admin-form" onsubmit="handleAddAdminSubmit(event)" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: rgba(0,0,0,0.15); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color);">
                         <input type="text" id="new-admin-first-name" placeholder="First Name" required style="padding: 6px 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-main); font-size: 12px; outline: none; width: 100px;">
                         <input type="text" id="new-admin-last-name" placeholder="Last Name" required style="padding: 6px 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-main); font-size: 12px; outline: none; width: 100px;">
-                        <input type="email" id="new-admin-email" placeholder="staff@apnadownloader.com" required style="padding: 6px 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-main); font-size: 12px; outline: none; width: 180px;">
+                        <input type="email" id="new-admin-email" placeholder="staff@saveify.app" required style="padding: 6px 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-main); font-size: 12px; outline: none; width: 180px;">
                         <input type="text" id="new-admin-password" placeholder="Password" required minlength="6" style="padding: 6px 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-main); font-size: 12px; outline: none; width: 110px;">
                         <button type="submit" class="btn-submit" style="padding: 6px 12px; font-size: 12px; margin: 0; background: linear-gradient(135deg, var(--success-color) 0%, #059669 100%);"><i class="fa-solid fa-plus"></i> Create & Grant</button>
                     </form>
@@ -753,7 +754,7 @@
                 <!-- Card 4: Custom Domain & SSL Connection Setup -->
                 <div class="card-glass" style="padding: 25px 30px;">
                     <h3 style="font-size: 16px; margin-bottom: 5px;"><i class="fa-solid fa-globe"></i> Custom Domain & DNS Connection</h3>
-                    <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">Connect your custom domain name (e.g. <code>apnadownloader.com</code>) to your Cloudflare Pages / web deployment.</p>
+                    <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">Connect your custom domain name (e.g. <code>saveify.app</code>) to your Cloudflare Pages / web deployment.</p>
                     
                     <div style="background: rgba(59, 130, 246, 0.05); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 8px; padding: 15px; margin-bottom: 20px; font-size: 12px; line-height: 1.6; color: var(--text-muted);">
                         <strong style="color: var(--text-main); display: block; margin-bottom: 6px;"><i class="fa-solid fa-circle-info" style="color: var(--accent-color);"></i> DNS CNAME Setup Instructions:</strong>
@@ -765,7 +766,7 @@
                     <form id="custom-domain-form" onsubmit="event.preventDefault(); alert('Custom domain CNAME mapping saved. Automatic SSL provisioning active.');">
                         <div class="form-group" style="margin-bottom: 15px;">
                             <label style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 6px;">Custom Domain Hostname</label>
-                            <input type="text" class="form-input" value="apna-downloader.pages.dev" placeholder="e.g. apnadownloader.com or dl.yourdomain.com">
+                            <input type="text" class="form-input" value="apna-downloader.pages.dev" placeholder="e.g. saveify.app or dl.yourdomain.com">
                         </div>
                         <div style="display: flex; gap: 10px; align-items: center;">
                             <button type="submit" class="btn-submit" style="flex: 1; background: linear-gradient(135deg, var(--accent-color) 0%, #2563eb 100%);"><i class="fa-solid fa-link"></i> Connect Custom Domain</button>
@@ -939,7 +940,7 @@
             <a href="privacy.html" style="color: var(--text-muted);">Privacy Policy</a>
             <a href="terms.html" style="color: var(--text-muted);">Terms of Service</a>
         </div>
-        <p>&copy; 2026 Apna Downloader. All rights reserved.</p>
+        <p>&copy; 2026 Saveify. All rights reserved.</p>
     </footer>
 
     <script src="ux-utils.js" type="module"></script>

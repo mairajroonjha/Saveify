@@ -1,5 +1,5 @@
 /**
- * Apna Downloader - UX Performance & Accessibility Utilities (Electron Renderer)
+ * Saveify - UX Performance & Accessibility Utilities (Electron Renderer)
  * Provides Client-Side Caching, Accessible Tooltips, and Graceful Error Boundaries.
  */
 
@@ -9,7 +9,7 @@
 class ApiCacheStore {
     constructor() {
         this.memoryCache = new Map();
-        this.prefix = "apna_cache_";
+        this.prefix = "saveify_cache_";
     }
 
     get(key) {

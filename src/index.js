@@ -375,7 +375,7 @@ async function init() {
                         lockIcon.style.filter = "drop-shadow(0 0 10px rgba(239, 68, 68, 0.3))";
                     }
                     if (paywallLockMessage) {
-                        paywallLockMessage.innerText = data.message || "Your trial period or subscription has expired. Please buy a license key to unlock Apna Downloader.";
+                        paywallLockMessage.innerText = data.message || "Your trial period or subscription has expired. Please buy a license key to unlock Saveify.";
                     }
                     if (btnPaywallBuy) {
                         btnPaywallBuy.innerHTML = `<i class="fa-solid fa-cart-shopping"></i> Purchase License`;
@@ -1003,7 +1003,7 @@ function setupEventListeners() {
     const btnLogout = document.getElementById('btn-logout');
     if (btnLogout) {
         btnLogout.addEventListener('click', async () => {
-            if (confirm('Are you sure you want to log out of Apna Downloader?')) {
+            if (confirm('Are you sure you want to log out of Saveify?')) {
                 await window.api.logoutUser();
             }
         });
@@ -2389,7 +2389,7 @@ const tourSteps = [
     {
         element: '#btn-add-url',
         title: 'Add New Downloads',
-        desc: 'Click here to paste a new download link. Apna Downloader supports direct HTTP/HTTPS downloads, plus YouTube and other streaming links.',
+        desc: 'Click here to paste a new download link. Saveify supports direct HTTP/HTTPS downloads, plus YouTube and other streaming links.',
         position: 'bottom',
         beforeShow: () => {
             document.querySelector('.table-container').style.display = 'block';
@@ -2998,7 +2998,7 @@ if (btnProfileActivate) {
 const btnProfileLogout = document.getElementById("btn-profile-logout");
 if (btnProfileLogout) {
     btnProfileLogout.addEventListener('click', async () => {
-        if (confirm('Are you sure you want to log out of Apna Downloader?')) {
+        if (confirm('Are you sure you want to log out of Saveify?')) {
             await window.api.logoutUser();
         }
     });

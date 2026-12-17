@@ -13,22 +13,22 @@
 
         // 1. Create split button layout
         grabButton = document.createElement('div');
-        grabButton.id = 'apna-grabber-btn';
-        grabButton.className = 'apna-grabber-hidden';
+        grabButton.id = 'saveify-grabber-btn';
+        grabButton.className = 'saveify-grabber-hidden';
         grabButton.innerHTML = `
-            <div class="apna-btn-main">
+            <div class="saveify-btn-main">
                 <img src="${chrome.runtime.getURL('icon16.png')}" width="16" height="16" style="margin-right: 4px; vertical-align: middle; pointer-events: none;" />
                 <span>Download this video</span>
             </div>
-            <div class="apna-btn-arrow" title="Select Video Quality">
+            <div class="saveify-btn-arrow" title="Select Video Quality">
                 <svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor">
                     <path d="M7 10l5 5 5-5z"/>
                 </svg>
             </div>
-            <div class="apna-btn-help" title="Apna Downloader Help">
+            <div class="saveify-btn-help" title="Saveify Help">
                 <span>?</span>
             </div>
-            <div class="apna-btn-close" title="Close Panel">
+            <div class="saveify-btn-close" title="Close Panel">
                 <span>&times;</span>
             </div>
         `;
@@ -36,8 +36,8 @@
 
         // 2. Create dropdown menu container
         grabDropdown = document.createElement('div');
-        grabDropdown.id = 'apna-grabber-dropdown';
-        grabDropdown.className = 'apna-dropdown-hidden';
+        grabDropdown.id = 'saveify-grabber-dropdown';
+        grabDropdown.className = 'saveify-dropdown-hidden';
         document.body.appendChild(grabDropdown);
 
         // Hover management to prevent button from flickering/hiding
@@ -55,8 +55,8 @@
         grabDropdown.addEventListener('mouseleave', () => startHideTimeout());
 
         // Split click event handlers
-        const btnMain = grabButton.querySelector('.apna-btn-main');
-        const btnArrow = grabButton.querySelector('.apna-btn-arrow');
+        const btnMain = grabButton.querySelector('.saveify-btn-main');
+        const btnArrow = grabButton.querySelector('.saveify-btn-arrow');
 
         btnMain.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -68,12 +68,12 @@
             toggleDropdown();
         });
 
-        const btnHelp = grabButton.querySelector('.apna-btn-help');
-        const btnClose = grabButton.querySelector('.apna-btn-close');
+        const btnHelp = grabButton.querySelector('.saveify-btn-help');
+        const btnClose = grabButton.querySelector('.saveify-btn-close');
 
         btnHelp.addEventListener('click', (e) => {
             e.stopPropagation();
-            alert("Apna Downloader Video Grabber\n\nClick the main button to download this video, or click the arrow button to select a specific quality (e.g. 4K, 1080p).\n\nMake sure the Apna Downloader desktop app is running.");
+            alert("Saveify Video Grabber\n\nClick the main button to download this video, or click the arrow button to select a specific quality (e.g. 4K, 1080p).\n\nMake sure the Saveify desktop app is running.");
         });
 
         btnClose.addEventListener('click', (e) => {
@@ -112,7 +112,7 @@
     function toggleDropdown() {
         if (!grabDropdown) return;
         
-        if (grabDropdown.classList.contains('apna-dropdown-visible')) {
+        if (grabDropdown.classList.contains('saveify-dropdown-visible')) {
             hideDropdown();
         } else {
             populateDropdownOptions();
@@ -124,13 +124,13 @@
 
             grabDropdown.style.top = `${top}px`;
             grabDropdown.style.left = `${left}px`;
-            grabDropdown.className = 'apna-dropdown-visible';
+            grabDropdown.className = 'saveify-dropdown-visible';
         }
     }
 
     function hideDropdown() {
         if (grabDropdown) {
-            grabDropdown.className = 'apna-dropdown-hidden';
+            grabDropdown.className = 'saveify-dropdown-hidden';
         }
     }
 
@@ -156,7 +156,7 @@
             if (isStreamingSite) {
                 // Render loading indicator first
                 grabDropdown.innerHTML = `
-                    <div class="apna-dropdown-loading" style="padding: 10px 15px; text-align: center; color: #64748b; font-size: 11px; font-weight: 600; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: default;">
+                    <div class="saveify-dropdown-loading" style="padding: 10px 15px; text-align: center; color: #64748b; font-size: 11px; font-weight: 600; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: default;">
                         <span style="font-size: 14px;">⌛</span> Loading quality options...
                     </div>
                 `;
@@ -164,17 +164,17 @@
                 // Fetch available resolutions and sizes from desktop app
                 chrome.runtime.sendMessage({ action: 'get-video-info', url: window.location.href }, (response) => {
                     // Check if dropdown is still open
-                    if (!grabDropdown.classList.contains('apna-dropdown-visible')) return;
+                    if (!grabDropdown.classList.contains('saveify-dropdown-visible')) return;
 
                     if (response && response.success && response.options && response.options.length > 0) {
                         let dynamicHtml = '';
                         response.options.forEach((opt, idx) => {
                             if (opt.quality === 'audio' && idx > 0 && response.options[idx - 1].quality !== 'audio') {
-                                dynamicHtml += `<div class="apna-dropdown-divider"></div>`;
+                                dynamicHtml += `<div class="saveify-dropdown-divider"></div>`;
                             }
                             const sizeStr = opt.size ? ` (${formatBytes(opt.size)})` : '';
                             dynamicHtml += `
-                                <div class="apna-dropdown-item" data-quality="${opt.quality}">
+                                <div class="saveify-dropdown-item" data-quality="${opt.quality}">
                                     <span class="option-icon">${opt.icon}</span> ${opt.label}${sizeStr}
                                 </div>
                             `;
@@ -182,38 +182,38 @@
                         grabDropdown.innerHTML = dynamicHtml;
                     } else {
                         // Fallback to hardcoded list if native helper fails (e.g. desktop app not running)
-                        console.warn('[Apna Downloader] Falling back to default list because video info fetch failed:', response ? response.error : 'No response');
+                        console.warn('[Saveify] Falling back to default list because video info fetch failed:', response ? response.error : 'No response');
                         grabDropdown.innerHTML = `
-                            <div class="apna-dropdown-item" data-quality="2160p">
+                            <div class="saveify-dropdown-item" data-quality="2160p">
                                 <span class="option-icon">💎</span> MKV Video - 2160p 4K
                             </div>
-                            <div class="apna-dropdown-item" data-quality="1440p">
+                            <div class="saveify-dropdown-item" data-quality="1440p">
                                 <span class="option-icon">🌟</span> MKV Video - 1440p 2K
                             </div>
-                            <div class="apna-dropdown-item" data-quality="1080p">
+                            <div class="saveify-dropdown-item" data-quality="1080p">
                                 <span class="option-icon">🎬</span> MP4 Video - 1080p HD
                             </div>
-                            <div class="apna-dropdown-item" data-quality="720p">
+                            <div class="saveify-dropdown-item" data-quality="720p">
                                 <span class="option-icon">⚡</span> MP4 Video - 720p HD
                             </div>
-                            <div class="apna-dropdown-item" data-quality="480p">
+                            <div class="saveify-dropdown-item" data-quality="480p">
                                 <span class="option-icon">📀</span> MP4 Video - 480p
                             </div>
-                            <div class="apna-dropdown-item" data-quality="360p">
+                            <div class="saveify-dropdown-item" data-quality="360p">
                                 <span class="option-icon">📱</span> MP4 Video - 360p
                             </div>
-                            <div class="apna-dropdown-item" data-quality="240p">
+                            <div class="saveify-dropdown-item" data-quality="240p">
                                 <span class="option-icon">🎞️</span> MP4 Video - 240p
                             </div>
-                            <div class="apna-dropdown-item" data-quality="144p">
+                            <div class="saveify-dropdown-item" data-quality="144p">
                                 <span class="option-icon">🎦</span> MP4 Video - 144p
                             </div>
-                            <div class="apna-dropdown-divider"></div>
-                            <div class="apna-dropdown-item" data-quality="audio">
+                            <div class="saveify-dropdown-divider"></div>
+                            <div class="saveify-dropdown-item" data-quality="audio">
                                 <span class="option-icon">🎵</span> MP3 Audio - High Quality
                             </div>
-                            <div class="apna-dropdown-divider"></div>
-                            <div class="apna-dropdown-item" data-quality="subtitles">
+                            <div class="saveify-dropdown-divider"></div>
+                            <div class="saveify-dropdown-item" data-quality="subtitles">
                                 <span class="option-icon">📝</span> SRT Subtitles Only (English/Urdu/Hindi)
                             </div>
                         `;
@@ -227,14 +227,14 @@
                 // Direct file download
                 const label = isImg ? 'Download Image' : 'Download Video';
                 optionsHtml = `
-                    <div class="apna-dropdown-item" data-quality="direct" data-url="${mediaUrl}">
+                    <div class="saveify-dropdown-item" data-quality="direct" data-url="${mediaUrl}">
                         <span class="option-icon">📥</span> ${label} (Direct Link)
                     </div>
                 `;
             }
         } else if (activeFileUrl) {
             optionsHtml = `
-                <div class="apna-dropdown-item" data-quality="direct" data-url="${activeFileUrl}">
+                <div class="saveify-dropdown-item" data-quality="direct" data-url="${activeFileUrl}">
                     <span class="option-icon">📥</span> Download File (Direct Link)
                 </div>
             `;
@@ -246,7 +246,7 @@
 
     function attachItemListeners() {
         if (!grabDropdown) return;
-        grabDropdown.querySelectorAll('.apna-dropdown-item').forEach(item => {
+        grabDropdown.querySelectorAll('.saveify-dropdown-item').forEach(item => {
             const newItem = item.cloneNode(true);
             item.parentNode.replaceChild(newItem, item);
             newItem.addEventListener('click', (e) => {
@@ -295,7 +295,7 @@
                     hideButton();
                 } else {
                     const errDetail = response && response.error ? `\n(Error: ${response.error})` : '';
-                    alert('Apna Downloader desktop app is not running! Please open it to start the download.' + errDetail);
+                    alert('Saveify desktop app is not running! Please open it to start the download.' + errDetail);
                 }
             });
         };
@@ -382,15 +382,15 @@
         grabButton.style.top = `${top}px`;
         grabButton.style.left = `${left}px`;
         
-        grabButton.classList.remove('apna-grabber-hidden');
-        grabButton.classList.add('apna-grabber-visible');
+        grabButton.classList.remove('saveify-grabber-hidden');
+        grabButton.classList.add('saveify-grabber-visible');
         
         applyThemeToGrabber();
     }
 
     function hideButton() {
         if (grabButton) {
-            grabButton.className = 'apna-grabber-hidden';
+            grabButton.className = 'saveify-grabber-hidden';
             hideDropdown();
         }
     }
@@ -399,7 +399,7 @@
         if (buttonHideTimeout) clearTimeout(buttonHideTimeout);
         buttonHideTimeout = setTimeout(() => {
             // Only hide button if dropdown is not currently open
-            if (grabDropdown && !grabDropdown.classList.contains('apna-dropdown-visible')) {
+            if (grabDropdown && !grabDropdown.classList.contains('saveify-dropdown-visible')) {
                 hideButton();
             }
         }, 800);
@@ -453,8 +453,8 @@
     function scanAndBindMedia() {
         const mediaElements = document.querySelectorAll('video, audio');
         mediaElements.forEach(media => {
-            if (!media.dataset.apnaObserved) {
-                media.dataset.apnaObserved = 'true';
+            if (!media.dataset.saveifyObserved) {
+                media.dataset.saveifyObserved = 'true';
                 
                 // Direct hover on the media element itself
                 setupMediaHover(media);
@@ -463,8 +463,8 @@
                 let parent = media.parentElement;
                 let level = 0;
                 while (parent && level < 3) {
-                    if (!parent.dataset.apnaObservedParent) {
-                        parent.dataset.apnaObservedParent = 'true';
+                    if (!parent.dataset.saveifyObservedParent) {
+                        parent.dataset.saveifyObservedParent = 'true';
                         setupParentHover(parent, media);
                     }
                     parent = parent.parentElement;
@@ -604,12 +604,12 @@
                 const settings = response;
                 const excluded = settings.excludedDomains || [];
                 if (isDomainExcluded(window.location.hostname, excluded)) {
-                    console.log('[Apna Downloader] Domain is excluded. Grabber disabled.');
+                    console.log('[Saveify] Domain is excluded. Grabber disabled.');
                     return;
                 }
                 attachListeners();
             } else {
-                console.log('[Apna Downloader] Failed to fetch settings via background runtime message, running with default grabber');
+                console.log('[Saveify] Failed to fetch settings via background runtime message, running with default grabber');
                 attachListeners();
             }
         });
@@ -676,67 +676,67 @@
         }
         
         // Remove existing dialog if any
-        const existing = document.getElementById('apna-mass-grabber-dialog');
+        const existing = document.getElementById('saveify-mass-grabber-dialog');
         if (existing) existing.remove();
         
         const dialog = document.createElement('div');
-        dialog.id = 'apna-mass-grabber-dialog';
+        dialog.id = 'saveify-mass-grabber-dialog';
         
         dialog.innerHTML = `
-            <div class="apna-mass-overlay"></div>
-            <div class="apna-mass-modal">
-                <div class="apna-mass-header">
-                    <div class="apna-mass-title">
+            <div class="saveify-mass-overlay"></div>
+            <div class="saveify-mass-modal">
+                <div class="saveify-mass-header">
+                    <div class="saveify-mass-title">
                         <img src="${chrome.runtime.getURL('icon48.png')}" width="20" height="20" style="vertical-align: middle;" />
                         <span>Download all links on this page</span>
                     </div>
-                    <div class="apna-mass-close">&times;</div>
+                    <div class="saveify-mass-close">&times;</div>
                 </div>
-                <div class="apna-mass-filters">
-                    <span class="apna-filter-chip active" data-type="all">All (${links.length})</span>
-                    <span class="apna-filter-chip" data-type="media">Videos & Audio</span>
-                    <span class="apna-filter-chip" data-type="docs">Documents</span>
-                    <span class="apna-filter-chip" data-type="archives">Archives</span>
+                <div class="saveify-mass-filters">
+                    <span class="saveify-filter-chip active" data-type="all">All (${links.length})</span>
+                    <span class="saveify-filter-chip" data-type="media">Videos & Audio</span>
+                    <span class="saveify-filter-chip" data-type="docs">Documents</span>
+                    <span class="saveify-filter-chip" data-type="archives">Archives</span>
                 </div>
-                <div class="apna-mass-list-header">
-                    <label><input type="checkbox" id="apna-mass-select-all" checked /> <span>Select All</span></label>
-                    <span id="apna-mass-selected-count">${links.length} links selected</span>
+                <div class="saveify-mass-list-header">
+                    <label><input type="checkbox" id="saveify-mass-select-all" checked /> <span>Select All</span></label>
+                    <span id="saveify-mass-selected-count">${links.length} links selected</span>
                 </div>
-                <div class="apna-mass-list">
+                <div class="saveify-mass-list">
                     ${links.map((link, idx) => {
                         return `
-                            <div class="apna-mass-item" data-ext="${link.ext}" data-url="${link.url}">
+                            <div class="saveify-mass-item" data-ext="${link.ext}" data-url="${link.url}">
                                 <label style="display: flex; align-items: flex-start; gap: 12px; width: 100%; cursor: pointer;">
-                                    <input type="checkbox" class="apna-mass-item-check" data-idx="${idx}" checked style="margin-top: 4px; cursor: pointer;" />
-                                    <div class="apna-mass-item-details" style="min-width: 0; flex: 1;">
-                                        <span class="apna-mass-item-text" style="display: block; font-size: 13px; font-weight: 500; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(link.text)}</span>
-                                        <span class="apna-mass-item-url" style="display: block; font-size: 11px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${link.url}">${link.url}</span>
+                                    <input type="checkbox" class="saveify-mass-item-check" data-idx="${idx}" checked style="margin-top: 4px; cursor: pointer;" />
+                                    <div class="saveify-mass-item-details" style="min-width: 0; flex: 1;">
+                                        <span class="saveify-mass-item-text" style="display: block; font-size: 13px; font-weight: 500; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(link.text)}</span>
+                                        <span class="saveify-mass-item-url" style="display: block; font-size: 11px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${link.url}">${link.url}</span>
                                     </div>
                                 </label>
                             </div>
                         `;
                     }).join('')}
                 </div>
-                <div class="apna-mass-footer">
-                    <button class="apna-mass-btn-cancel">Cancel</button>
-                    <button class="apna-mass-btn-download">Download Selected</button>
+                <div class="saveify-mass-footer">
+                    <button class="saveify-mass-btn-cancel">Cancel</button>
+                    <button class="saveify-mass-btn-download">Download Selected</button>
                 </div>
             </div>
         `;
         
         document.body.appendChild(dialog);
         
-        const closeBtn = dialog.querySelector('.apna-mass-close');
-        const cancelBtn = dialog.querySelector('.apna-mass-btn-cancel');
-        const downloadBtn = dialog.querySelector('.apna-mass-btn-download');
-        const selectAll = dialog.querySelector('#apna-mass-select-all');
-        const itemChecks = dialog.querySelectorAll('.apna-mass-item-check');
-        const countText = dialog.querySelector('#apna-mass-selected-count');
-        const filterChips = dialog.querySelectorAll('.apna-filter-chip');
-        const listItems = dialog.querySelectorAll('.apna-mass-item');
+        const closeBtn = dialog.querySelector('.saveify-mass-close');
+        const cancelBtn = dialog.querySelector('.saveify-mass-btn-cancel');
+        const downloadBtn = dialog.querySelector('.saveify-mass-btn-download');
+        const selectAll = dialog.querySelector('#saveify-mass-select-all');
+        const itemChecks = dialog.querySelectorAll('.saveify-mass-item-check');
+        const countText = dialog.querySelector('#saveify-mass-selected-count');
+        const filterChips = dialog.querySelectorAll('.saveify-filter-chip');
+        const listItems = dialog.querySelectorAll('.saveify-mass-item');
         
         const updateSelectedCount = () => {
-            const checkedCount = dialog.querySelectorAll('.apna-mass-item-check:checked').length;
+            const checkedCount = dialog.querySelectorAll('.saveify-mass-item-check:checked').length;
             countText.innerText = `${checkedCount} links selected`;
             downloadBtn.disabled = checkedCount === 0;
             if (checkedCount === 0) {
@@ -757,8 +757,8 @@
         
         selectAll.addEventListener('change', () => {
             const checked = selectAll.checked;
-            dialog.querySelectorAll('.apna-mass-item-check').forEach(chk => {
-                const item = chk.closest('.apna-mass-item');
+            dialog.querySelectorAll('.saveify-mass-item-check').forEach(chk => {
+                const item = chk.closest('.saveify-mass-item');
                 if (item && item.style.display !== 'none') {
                     chk.checked = checked;
                 }
@@ -794,14 +794,14 @@
                     item.style.display = visible ? 'flex' : 'none';
                 });
                 
-                const visibleChecks = dialog.querySelectorAll('.apna-mass-item:not([style*="display: none"]) .apna-mass-item-check');
-                const visibleChecked = dialog.querySelectorAll('.apna-mass-item:not([style*="display: none"]) .apna-mass-item-check:checked');
+                const visibleChecks = dialog.querySelectorAll('.saveify-mass-item:not([style*="display: none"]) .saveify-mass-item-check');
+                const visibleChecked = dialog.querySelectorAll('.saveify-mass-item:not([style*="display: none"]) .saveify-mass-item-check:checked');
                 selectAll.checked = visibleChecks.length > 0 && visibleChecks.length === visibleChecked.length;
             });
         });
         
         downloadBtn.addEventListener('click', () => {
-            const checkedIndices = Array.from(dialog.querySelectorAll('.apna-mass-item-check:checked'))
+            const checkedIndices = Array.from(dialog.querySelectorAll('.saveify-mass-item-check:checked'))
                 .map(chk => parseInt(chk.getAttribute('data-idx'), 10));
             
             const selectedLinks = checkedIndices.map(idx => links[idx]);

@@ -1,20 +1,20 @@
 // Create right-click context menu item on installation
 chrome.runtime.onInstalled.addListener(() => {
     chrome.contextMenus.create({
-        id: "download-with-apna",
-        title: "Download with Apna Downloader",
+        id: "download-with-saveify",
+        title: "Download with Saveify",
         contexts: ["link", "video", "audio", "image"]
     });
     chrome.contextMenus.create({
-        id: "download-all-with-apna",
-        title: "Download all links with Apna Downloader",
+        id: "download-all-with-saveify",
+        title: "Download all links with Saveify",
         contexts: ["page", "link"]
     });
 });
 
 // Listen for context menu clicks
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-    if (info.menuItemId === "download-with-apna") {
+    if (info.menuItemId === "download-with-saveify") {
         const url = shouldPreferSrcUrl(info) ? info.srcUrl : info.linkUrl;
         if (url) {
             // Check domain exclusion list before initiating download
@@ -26,22 +26,22 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
                 try { tabHost = new URL(tab ? tab.url : '').hostname; } catch(e) {}
                 
                 if (isDomainExcluded(downloadHost, excluded) || isDomainExcluded(tabHost, excluded)) {
-                    console.log('[Apna Helper] Context menu download skipped: domain is excluded.');
+                    console.log('[Saveify Helper] Context menu download skipped: domain is excluded.');
                     return;
                 }
                 
                 if (url.startsWith('blob:')) {
                     const fallbackName = getFilenameFromUrl(url) || 'download';
                     resolveBlobUrl(url, tab ? tab.id : null, (resolvedUrl) => {
-                        sendToApna(resolvedUrl, fallbackName, tab ? tab.url : null);
+                        sendToSaveify(resolvedUrl, fallbackName, tab ? tab.url : null);
                     });
                 } else {
                     const filename = getFilenameFromUrl(url);
-                    sendToApna(url, filename, tab ? tab.url : null);
+                    sendToSaveify(url, filename, tab ? tab.url : null);
                 }
             });
         }
-    } else if (info.menuItemId === "download-all-with-apna") {
+    } else if (info.menuItemId === "download-all-with-saveify") {
         if (tab && tab.id) {
             chrome.tabs.sendMessage(tab.id, { action: "downloadAllLinks" });
         }
@@ -98,7 +98,7 @@ chrome.downloads.onDeterminingFilename.addListener((item) => {
             try { referrerHost = new URL(item.referrer || '').hostname; } catch(e) {}
             
             if (isDomainExcluded(downloadHost, excluded) || isDomainExcluded(referrerHost, excluded)) {
-                console.log('[Apna Helper] Interception skipped: domain is excluded.');
+                console.log('[Saveify Helper] Interception skipped: domain is excluded.');
                 return;
             }
             
@@ -117,10 +117,10 @@ chrome.downloads.onDeterminingFilename.addListener((item) => {
 
             if (isBlob) {
                 resolveBlobUrl(url, item.tabId, (resolvedUrl) => {
-                    sendToApna(resolvedUrl, filename, item.referrer);
+                    sendToSaveify(resolvedUrl, filename, item.referrer);
                 });
             } else {
-                sendToApna(url, filename, item.referrer);
+                sendToSaveify(url, filename, item.referrer);
             }
         });
     }
@@ -209,7 +209,7 @@ function getCookiesForUrl(url, callback) {
     }
 }
 
-function sendToApna(url, filename, referer) {
+function sendToSaveify(url, filename, referer) {
     getCookiesForUrl(url, (cookiesStr) => {
         sendNativeMessage({
             action: 'grab',
@@ -223,9 +223,9 @@ function sendToApna(url, filename, referer) {
             }
         }, (response) => {
             if (response && response.status === 'ok') {
-                console.log('[Apna Helper] Link successfully grabbed via Native Messaging:', response);
+                console.log('[Saveify Helper] Link successfully grabbed via Native Messaging:', response);
             } else {
-                console.error('[Apna Helper] Native Messaging grab failed:', response ? response.error : 'unknown error');
+                console.error('[Saveify Helper] Native Messaging grab failed:', response ? response.error : 'unknown error');
             }
         });
     });
@@ -280,11 +280,11 @@ function isDomainExcluded(hostname, excludedDomains) {
 
 function sendNativeMessage(message, callback) {
     chrome.runtime.sendNativeMessage(
-        'com.apnadownloader.app',
+        'com.saveify.app',
         message,
         (response) => {
             if (chrome.runtime.lastError) {
-                console.error('[Apna Helper] Native Messaging error:', chrome.runtime.lastError.message);
+                console.error('[Saveify Helper] Native Messaging error:', chrome.runtime.lastError.message);
                 callback({ error: chrome.runtime.lastError.message });
             } else {
                 callback(response);
@@ -329,8 +329,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         });
         return true;
     }
-    if (message && message.action === 'sendToApna') {
-        sendToApna(message.url, message.filename || 'download', sender && sender.tab ? sender.tab.url : null);
+    if (message && message.action === 'sendToSaveify') {
+        sendToSaveify(message.url, message.filename || 'download', sender && sender.tab ? sender.tab.url : null);
         sendResponse({ success: true });
         return true;
     }

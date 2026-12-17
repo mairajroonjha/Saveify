@@ -1,4 +1,4 @@
-// Serverless Cloudflare Workers API for Apna Downloader SaaS
+// Serverless Cloudflare Workers API for Saveify SaaS
 
 const JWT_SECRET = "apna-downloader-super-secret-key-12345";
 const ADMIN_MASTER_KEY = "apnadl-admin-master-key-12345"; // Admin Master Token
@@ -161,7 +161,7 @@ async function getAdminEmailFromHeader(authHeader, secret, masterKey) {
             }
         } catch(e) {}
     }
-    return "unknown_admin@apnadownloader.com";
+    return "unknown_admin@saveify.app";
 }
 
 async function logAdminActivity(db, email, action, details) {
@@ -234,7 +234,7 @@ function buildRedirectUrl(baseState, params) {
 async function sendEmail(to, subject, htmlContent, env) {
     const recipient = to.toLowerCase().trim();
     const senderEmail = env.EMAIL_FROM_EMAIL || "mirajroonjha@gmail.com";
-    const senderName = env.EMAIL_FROM_NAME || "Apna Downloader";
+    const senderName = env.EMAIL_FROM_NAME || "Saveify";
 
     // 1. Try Brevo API if key is present
     if (env.BREVO_API_KEY) {
@@ -272,7 +272,7 @@ async function sendEmail(to, subject, htmlContent, env) {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
-                    from: "Apna Downloader <security@resend.dev>",
+                    from: "Saveify <security@resend.dev>",
                     to: recipient,
                     subject: subject,
                     html: htmlContent
@@ -322,7 +322,7 @@ async function sendAdminNotification(env, ctx, subject, title, detailsHtml) {
     const htmlContent = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #334155;">
             <div style="background: linear-gradient(135deg, #2563eb, #1d4ed8); padding: 24px; text-align: center;">
-                <h1 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 700;">Apna Downloader Alert 🚀</h1>
+                <h1 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 700;">Saveify Alert 🚀</h1>
                 <p style="color: #93c5fd; margin: 6px 0 0 0; font-size: 14px;">${title}</p>
             </div>
             
@@ -337,7 +337,7 @@ async function sendAdminNotification(env, ctx, subject, title, detailsHtml) {
             </div>
             
             <div style="background: #090d16; padding: 16px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #1e293b;">
-                &copy; Apna Downloader SaaS Platform &bull; System Notification
+                &copy; Saveify SaaS Platform &bull; System Notification
             </div>
         </div>
     `;
@@ -396,7 +396,7 @@ export default {
                 // Send Welcome & Trial Email
                 const welcomeHtml = `
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155;">
-                        <h2 style="color: #2563eb; text-align: center; margin-bottom: 20px;">Welcome to Apna Downloader! 🚀</h2>
+                        <h2 style="color: #2563eb; text-align: center; margin-bottom: 20px;">Welcome to Saveify! 🚀</h2>
                         <p>Hi ${first_name},</p>
                         <p>Thank you for signing up! Your account has been registered successfully. You are ready to accelerate your downloads at maximum speed!</p>
                         <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #cbd5e1;">
@@ -410,10 +410,10 @@ export default {
                             <a href="https://apna-downloader.pages.dev/portal" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                         </div>
                         <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Apna Downloader SaaS Platform &copy; 2026. All rights reserved.</p>
+                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify SaaS Platform &copy; 2026. All rights reserved.</p>
                     </div>
                 `;
-                ctx.waitUntil(sendEmail(email, "Welcome to Apna Downloader - Free Trial Active! 🚀", welcomeHtml, env));
+                ctx.waitUntil(sendEmail(email, "Welcome to Saveify - Free Trial Active! 🚀", welcomeHtml, env));
 
                 sendAdminNotification(
                     env, ctx,
@@ -495,9 +495,9 @@ export default {
                                 "Content-Type": "application/json"
                             },
                             body: JSON.stringify({
-                                from: "Apna Downloader <security@resend.dev>",
+                                from: "Saveify <security@resend.dev>",
                                 to: emailClean,
-                                subject: "Apna Downloader - Password Reset Verification Code",
+                                subject: "Saveify - Password Reset Verification Code",
                                 html: `<p>Hello,</p><p>You requested a password reset. Your 6-digit verification code is: <strong style="font-size: 20px; color: #ea4335; letter-spacing: 2px;">${code}</strong></p><p>This code is valid for 10 minutes.</p>`
                             })
                         });
@@ -903,7 +903,7 @@ export default {
                         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155;">
                             <h2 style="color: #2563eb; text-align: center; margin-bottom: 20px;">Congratulations! Your Free Trial Has Been Extended! 🎉</h2>
                             <p>Hi ${firstName},</p>
-                            <p>Great news! Your <strong>Apna Downloader Free Trial</strong> has been successfully renewed and extended by our support team.</p>
+                            <p>Great news! Your <strong>Saveify Free Trial</strong> has been successfully renewed and extended by our support team.</p>
                             <div style="background-color: #f0fdf4; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #bbf7d0;">
                                 <h4 style="margin: 0 0 10px 0; color: #166534;">Updated Trial Overview:</h4>
                                 <p style="margin: 5px 0;"><strong>Account Email:</strong> ${targetEmail}</p>
@@ -911,12 +911,12 @@ export default {
                                 <p style="margin: 5px 0;"><strong>New Expiry Date & Time:</strong> ${formattedExpiry}</p>
                                 <p style="margin: 5px 0;"><strong>Allocated Device Slots:</strong> ${pc_slots} PC Slot(s)</p>
                             </div>
-                            <p>You can now continue enjoying maximum multithreaded download speeds in your Apna Downloader desktop app.</p>
+                            <p>You can now continue enjoying maximum multithreaded download speeds in your Saveify desktop app.</p>
                             <div style="text-align: center; margin: 30px 0;">
                                 <a href="https://apna-downloader.pages.dev/portal" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                             </div>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                            <p style="font-size: 11px; color: #94a3b8; text-align: center;">Apna Downloader SaaS Platform &copy; 2026. All rights reserved.</p>
+                            <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify SaaS Platform &copy; 2026. All rights reserved.</p>
                         </div>
                     `;
                     ctx.waitUntil(sendEmail(targetEmail, "Congratulations! Your Free Trial Has Been Extended 🎉", trialEmailHtml, env));
@@ -939,7 +939,7 @@ export default {
                                 <a href="https://apna-downloader.pages.dev/portal" style="background-color: #10b981; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                             </div>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                            <p style="font-size: 11px; color: #94a3b8; text-align: center;">Apna Downloader SaaS Platform &copy; 2026. All rights reserved.</p>
+                            <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify SaaS Platform &copy; 2026. All rights reserved.</p>
                         </div>
                     `;
                     ctx.waitUntil(sendEmail(targetEmail, `Congratulations! Account Upgraded to ${planName} Premium 🎉`, upgradeEmailHtml, env));
@@ -1023,9 +1023,9 @@ export default {
                 // Send Credentials Notification Email
                 const adminEmailHtml = `
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155;">
-                        <h2 style="color: #1d4ed8; text-align: center; margin-bottom: 20px;">Apna Downloader - Admin Panel Access! 🛡️</h2>
+                        <h2 style="color: #1d4ed8; text-align: center; margin-bottom: 20px;">Saveify - Admin Panel Access! 🛡️</h2>
                         <p>Hi ${first_name} ${last_name},</p>
-                        <p>You have been granted administrator access privileges to manage the Apna Downloader platform. Below are your dashboard login credentials:</p>
+                        <p>You have been granted administrator access privileges to manage the Saveify platform. Below are your dashboard login credentials:</p>
                         <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #cbd5e1;">
                             <h4 style="margin: 0 0 10px 0; color: #0f172a;">Administrator Credentials:</h4>
                             <p style="margin: 5px 0;"><strong>Admin Login Email:</strong> ${emailClean}</p>
@@ -1037,10 +1037,10 @@ export default {
                             <a href="https://apna-downloader.pages.dev/admin" style="background-color: #1d4ed8; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Log In to Admin Dashboard</a>
                         </div>
                         <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Apna Downloader &copy; 2026. All rights reserved.</p>
+                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify &copy; 2026. All rights reserved.</p>
                     </div>
                 `;
-                ctx.waitUntil(sendEmail(emailClean, "Apna Downloader - Admin Panel Access Granted! 🛡️", adminEmailHtml, env));
+                ctx.waitUntil(sendEmail(emailClean, "Saveify - Admin Panel Access Granted! 🛡️", adminEmailHtml, env));
                 const actorEmail = await getAdminEmailFromHeader(authHeader, JWT_SECRET, ADMIN_MASTER_KEY);
                 await logAdminActivity(env.DB, actorEmail, "ROLE_GRANT", `Granted administrator access to ${emailClean} (${first_name} ${last_name})`);
 
@@ -1188,7 +1188,7 @@ export default {
                     // Send Welcome & Trial Email
                     const welcomeHtml = `
                         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155;">
-                            <h2 style="color: #2563eb; text-align: center; margin-bottom: 20px;">Welcome to Apna Downloader! 🚀</h2>
+                            <h2 style="color: #2563eb; text-align: center; margin-bottom: 20px;">Welcome to Saveify! 🚀</h2>
                             <p>Hi ${firstName},</p>
                             <p>Thank you for signing up using Google! Your account has been registered successfully. You are ready to accelerate your downloads at maximum speed!</p>
                             <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #cbd5e1;">
@@ -1202,10 +1202,10 @@ export default {
                                 <a href="https://apna-downloader.pages.dev/portal" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                             </div>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                            <p style="font-size: 11px; color: #94a3b8; text-align: center;">Apna Downloader SaaS Platform &copy; 2026. All rights reserved.</p>
+                            <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify SaaS Platform &copy; 2026. All rights reserved.</p>
                         </div>
                     `;
-                    ctx.waitUntil(sendEmail(email, "Welcome to Apna Downloader - Free Trial Active! 🚀", welcomeHtml, env));
+                    ctx.waitUntil(sendEmail(email, "Welcome to Saveify - Free Trial Active! 🚀", welcomeHtml, env));
 
                     const token = await signJwt({ userId, email }, JWT_SECRET);
                     return new Response(JSON.stringify({ success: true, token, email }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -1304,7 +1304,7 @@ export default {
 
                 if (!user) {
                     const redirectUrl = state 
-                        ? buildRedirectUrl(state, { error: "This Google account is not registered. Please register first inside the Apna Downloader app." })
+                        ? buildRedirectUrl(state, { error: "This Google account is not registered. Please register first inside the Saveify app." })
                         : `https://apna-downloader-backend.mirajroonjha.workers.dev?error=NotRegistered`;
                     return new Response(null, {
                         status: 302,
@@ -1377,7 +1377,7 @@ export default {
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155;">
                         <h2 style="color: #3b82f6; text-align: center; margin-bottom: 20px;">Payment Claim Received ⏱️</h2>
                         <p>Hi,</p>
-                        <p>We have successfully received your payment claim for Apna Downloader Premium. Our billing team is currently verifying the transaction details.</p>
+                        <p>We have successfully received your payment claim for Saveify Premium. Our billing team is currently verifying the transaction details.</p>
                         <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #cbd5e1;">
                             <h4 style="margin: 0 0 10px 0; color: #0f172a;">Transaction Overview:</h4>
                             <p style="margin: 5px 0;"><strong>User Email:</strong> ${decoded.email}</p>
@@ -1387,7 +1387,7 @@ export default {
                         </div>
                         <p>Manual payment verification usually takes up to <strong>24 hours</strong>. Once your transaction is confirmed, your account will be upgraded instantly and you will receive an activation email.</p>
                         <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Apna Downloader SaaS Platform &copy; 2026. All rights reserved.</p>
+                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify SaaS Platform &copy; 2026. All rights reserved.</p>
                     </div>
                 `;
                 ctx.waitUntil(sendEmail(decoded.email, "Payment Claim Received - Under Verification ⏱️", claimHtml, env));
@@ -1503,12 +1503,12 @@ export default {
                             <p style="margin: 5px 0;"><strong>Active Device Slots:</strong> ${pc_slots} PC Slots enabled</p>
                             <p style="margin: 15px 0 5px 0; font-size: 16px;"><strong>License Key:</strong> <code style="background-color: #ffffff; padding: 4px 8px; border-radius: 4px; border: 1px dashed #166534; font-weight: bold; color: #166534; font-family: monospace;">${licenseKey}</code></p>
                         </div>
-                        <p>Please enter this license key in your Apna Downloader client app to activate your premium status. You can now split and accelerate your downloads with zero limits!</p>
+                        <p>Please enter this license key in your Saveify client app to activate your premium status. You can now split and accelerate your downloads with zero limits!</p>
                         <div style="text-align: center; margin: 30px 0;">
                             <a href="https://apna-downloader.pages.dev/portal" style="background-color: #10b981; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                         </div>
                         <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Apna Downloader SaaS Platform &copy; 2026. All rights reserved.</p>
+                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify SaaS Platform &copy; 2026. All rights reserved.</p>
                     </div>
                 `;
                 ctx.waitUntil(sendEmail(claim.email, "Payment Approved - Premium License Activated! 🎉", approveHtml, env));
@@ -1560,7 +1560,7 @@ export default {
                             <a href="https://apna-downloader.pages.dev/portal" style="background-color: #ef4444; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                         </div>
                         <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Apna Downloader SaaS Platform &copy; 2026. All rights reserved.</p>
+                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify SaaS Platform &copy; 2026. All rights reserved.</p>
                     </div>
                 `;
                 ctx.waitUntil(sendEmail(claim.email, "Payment Verification Action Required ⚠️", rejectHtml, env));
@@ -1832,7 +1832,7 @@ export default {
                         success: true, 
                         latest: {
                             version: "1.0.0",
-                            download_url: "https://github.com/mairajroonjha/apna-downloader/releases/download/v1.0.0/Apna.Dowanloader.Setup.1.0.0.exe",
+                            download_url: "https://github.com/mairajroonjha/saveify/releases/download/v1.0.0/Saveify.Setup.1.0.0.exe",
                             changelog: "Initial stable launch release.",
                             is_mandatory: 0
                         }

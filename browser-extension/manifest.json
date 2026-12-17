@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Apna Dowanloader",
+  "name": "Saveify",
   "version": "1.0",
-  "description": "Integrates Chrome browser with Apna Dowanloader, providing right-click downloads and floating video buttons.",
+  "description": "Integrates Chrome browser with Saveify, providing right-click downloads and floating video buttons.",
   "icons": {
     "16": "icon16.png",
     "48": "icon48.png",
