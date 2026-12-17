@@ -484,28 +484,8 @@ export default {
 
                 await env.DB.prepare("INSERT OR REPLACE INTO admin_otps (email, otp, expires_at) VALUES (?, ?, ?)").bind(emailClean, code, expiresAt).run();
 
-                const resendApiKey = env.RESEND_API_KEY;
-                let emailSent = false;
-                if (resendApiKey) {
-                    try {
-                        const resendRes = await fetch("https://api.resend.com/emails", {
-                            method: "POST",
-                            headers: {
-                                "Authorization": `Bearer ${resendApiKey}`,
-                                "Content-Type": "application/json"
-                            },
-                            body: JSON.stringify({
-                                from: "Saveify <security@resend.dev>",
-                                to: emailClean,
-                                subject: "Saveify - Password Reset Verification Code",
-                                html: `<p>Hello,</p><p>You requested a password reset. Your 6-digit verification code is: <strong style="font-size: 20px; color: #ea4335; letter-spacing: 2px;">${code}</strong></p><p>This code is valid for 10 minutes.</p>`
-                            })
-                        });
-                        emailSent = resendRes.ok;
-                    } catch (e) {
-                        console.error("Resend API error:", e);
-                    }
-                }
+                const resetHtml = `<p>Hello,</p><p>You requested a password reset. Your 6-digit verification code is: <strong style="font-size: 20px; color: #ea4335; letter-spacing: 2px;">${code}</strong></p><p>This code is valid for 10 minutes.</p>`;
+                const emailSent = await sendEmail(emailClean, "Saveify - Password Reset Verification Code", resetHtml, env);
 
                 console.log(`[PASSWORD RESET OTP] Generated reset code for ${emailClean}: ${code}`);
 
