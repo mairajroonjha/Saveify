@@ -435,7 +435,8 @@ export default {
                     return new Response(JSON.stringify({ success: false, error: "Email and password are required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
 
-                const user = await env.DB.prepare("SELECT id, password_hash, approval_status, is_blacklisted FROM profiles WHERE email = ?").bind(email).first();
+                const emailClean = email.toLowerCase().trim();
+                const user = await env.DB.prepare("SELECT id, email, password_hash, approval_status, is_blacklisted FROM profiles WHERE LOWER(email) = ?").bind(emailClean).first();
                 if (!user) {
                     return new Response(JSON.stringify({ success: false, error: "Invalid email or password" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
@@ -453,8 +454,8 @@ export default {
                     return new Response(JSON.stringify({ success: false, error: "Your access request is pending admin approval. Please check back later." }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
 
-                const token = await signJwt({ userId: user.id, email }, JWT_SECRET);
-                return new Response(JSON.stringify({ success: true, token, email }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+                const token = await signJwt({ userId: user.id, email: user.email }, JWT_SECRET);
+                return new Response(JSON.stringify({ success: true, token, email: user.email }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
             }
 
             // 2b. REQUEST PASSWORD RESET
@@ -464,8 +465,10 @@ export default {
                     return new Response(JSON.stringify({ success: false, error: "Email address is required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
 
+                await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_otps (email TEXT PRIMARY KEY, otp TEXT NOT NULL, expires_at TEXT NOT NULL)").run();
+
                 const emailClean = email.toLowerCase().trim();
-                const user = await env.DB.prepare("SELECT id FROM profiles WHERE email = ?").bind(emailClean).first();
+                const user = await env.DB.prepare("SELECT id, first_name FROM profiles WHERE LOWER(email) = ?").bind(emailClean).first();
                 if (!user) {
                     return new Response(JSON.stringify({ success: true, message: "If this email is registered, a password reset code has been sent." }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
@@ -474,7 +477,7 @@ export default {
                 const record = await env.DB.prepare("SELECT expires_at FROM admin_otps WHERE email = ?").bind(emailClean).first();
                 if (record) {
                     const timeLeft = new Date(record.expires_at).getTime() - Date.now();
-                    if (timeLeft > 4 * 60 * 1000) {
+                    if (timeLeft > 9 * 60 * 1000) {
                         return new Response(JSON.stringify({ success: false, error: "Please wait 60 seconds before requesting another code." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                     }
                 }
@@ -484,12 +487,31 @@ export default {
 
                 await env.DB.prepare("INSERT OR REPLACE INTO admin_otps (email, otp, expires_at) VALUES (?, ?, ?)").bind(emailClean, code, expiresAt).run();
 
-                const resetHtml = `<p>Hello,</p><p>You requested a password reset. Your 6-digit verification code is: <strong style="font-size: 20px; color: #ea4335; letter-spacing: 2px;">${code}</strong></p><p>This code is valid for 10 minutes.</p>`;
+                const recipientName = user.first_name || "there";
+                const resetHtml = `
+                    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; color: #334155;">
+                        <div style="background: linear-gradient(135deg, #0b46b8 0%, #00d2e8 100%); padding: 24px; text-align: center;">
+                            <h1 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 0.4px;">Saveify Password Reset</h1>
+                            <p style="color: #e0f2fe; margin: 6px 0 0 0; font-size: 13px;">One-Time Verification Code</p>
+                        </div>
+                        <div style="padding: 26px;">
+                            <p style="margin-top: 0;">Hi ${recipientName},</p>
+                            <p>We received a request to reset your Saveify account password. Enter the 6-digit verification code below to set a new password:</p>
+                            <div style="background-color: #f8fafc; border: 1px dashed #3b82f6; border-radius: 8px; padding: 18px; text-align: center; margin: 22px 0;">
+                                <span style="font-size: 30px; font-weight: 800; letter-spacing: 6px; color: #0f172a; font-family: monospace;">${code}</span>
+                            </div>
+                            <p style="font-size: 13px; color: #64748b;">This code expires in <strong>10 minutes</strong>. If you did not request a password reset, you can safely ignore this email.</p>
+                        </div>
+                        <div style="background: #f8fafc; padding: 14px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+                            Saveify SaaS Platform &copy; 2026. All rights reserved.
+                        </div>
+                    </div>
+                `;
                 const emailSent = await sendEmail(emailClean, "Saveify - Password Reset Verification Code", resetHtml, env);
 
-                console.log(`[PASSWORD RESET OTP] Generated reset code for ${emailClean}: ${code}`);
+                console.log(`[PASSWORD RESET OTP] Generated reset code for ${emailClean}, emailSent=${emailSent}`);
 
-                return new Response(JSON.stringify({ success: true, message: "Verification code sent successfully!" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+                return new Response(JSON.stringify({ success: true, message: "Verification code sent to your email!" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
             }
 
             // 2c. VERIFY PASSWORD RESET
@@ -497,6 +519,9 @@ export default {
                 const { email, code, newPassword } = await request.json();
                 if (!email || !code || !newPassword) {
                     return new Response(JSON.stringify({ success: false, error: "Email, code, and new password are required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+                }
+                if (newPassword.length < 6) {
+                    return new Response(JSON.stringify({ success: false, error: "New password must be at least 6 characters long." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
 
                 const emailClean = email.toLowerCase().trim();
@@ -516,7 +541,7 @@ export default {
                 await env.DB.prepare("DELETE FROM admin_otps WHERE email = ?").bind(emailClean).run();
 
                 const passHash = await hashPassword(newPassword);
-                await env.DB.prepare("UPDATE profiles SET password_hash = ?, password_plain = ? WHERE email = ?").bind(passHash, newPassword, emailClean).run();
+                await env.DB.prepare("UPDATE profiles SET password_hash = ?, password_plain = ? WHERE LOWER(email) = ?").bind(passHash, newPassword, emailClean).run();
 
                 return new Response(JSON.stringify({ success: true, message: "Password updated successfully! You can now log in." }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
             }

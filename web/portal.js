@@ -283,6 +283,8 @@ async function handleResetRequestSubmit(event) {
             resetTargetEmail = email;
             document.getElementById("reset-step-1-container").style.display = "none";
             document.getElementById("reset-step-2-container").style.display = "block";
+            authSuccess.innerText = data.message || "If an account exists, a 6-digit verification code has been sent to your email.";
+            authSuccess.style.display = "block";
         } else {
             authError.innerText = data.error || "Failed to send reset code.";
             authError.style.display = "block";
@@ -303,8 +305,19 @@ async function handleResetVerifySubmit(event) {
     
     const code = document.getElementById("reset-code").value.trim();
     const newPassword = document.getElementById("reset-new-password").value;
+    const confirmPassword = document.getElementById("reset-confirm-password").value;
     
     if (!code || !newPassword) return;
+    if (newPassword.length < 6) {
+        authError.innerText = "Password must be at least 6 characters.";
+        authError.style.display = "block";
+        return;
+    }
+    if (newPassword !== confirmPassword) {
+        authError.innerText = "Passwords do not match.";
+        authError.style.display = "block";
+        return;
+    }
     
     const btn = document.getElementById("btn-confirm-reset");
     btn.disabled = true;
@@ -324,6 +337,7 @@ async function handleResetVerifySubmit(event) {
             authSuccess.style.display = "block";
             document.getElementById("reset-code").value = "";
             document.getElementById("reset-new-password").value = "";
+            document.getElementById("reset-confirm-password").value = "";
             document.getElementById("reset-email").value = "";
         } else {
             authError.innerText = data.error || "Verification failed.";

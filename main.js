@@ -560,8 +560,8 @@ function createMainWindow() {
 
 function createAuthWindow() {
     authWindow = new BrowserWindow({
-        width: 420,
-        height: 520,
+        width: 430,
+        height: 585,
         resizable: false,
         title: "Login - Saveify",
         icon: path.join(__dirname, 'src', 'icon.png'),
@@ -1222,7 +1222,13 @@ ipcMain.handle('reset-settings', () => {
 });
 
 ipcMain.handle('submit-auth', async (event, { mode, payload }) => {
-    const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
+    const endpoints = {
+        login: '/api/auth/login',
+        register: '/api/auth/register',
+        'reset-request': '/api/auth/reset-password/request',
+        'reset-verify': '/api/auth/reset-password/verify'
+    };
+    const endpoint = endpoints[mode] || '/api/auth/login';
     try {
         const response = await safeFetch(`${BACKEND_URL}${endpoint}`, {
             method: 'POST',

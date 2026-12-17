@@ -306,8 +306,9 @@
             <div id="reset-step-2-container" style="display: none;">
                 <form id="reset-verify-form" onsubmit="handleResetVerifySubmit(event)">
                     <p style="font-size: 12px; color: var(--success-color); margin-bottom: 12px;"><i class="fa-solid fa-circle-check"></i> Verification code requested! Check your email inbox.</p>
-                    <input type="text" id="reset-code" class="form-input" placeholder="6-Digit Reset Code" required maxlength="6" style="text-align: center; font-size: 18px; letter-spacing: 2px; font-weight: 700;">
-                    <input type="password" id="reset-new-password" class="form-input" placeholder="Choose New Password" required style="margin-top: 10px;">
+                    <input type="text" id="reset-code" class="form-input" placeholder="6-Digit Reset Code" required maxlength="6" inputmode="numeric" style="text-align: center; font-size: 18px; letter-spacing: 2px; font-weight: 700;">
+                    <input type="password" id="reset-new-password" class="form-input" placeholder="New Password (min. 6 chars)" required minlength="6" style="margin-top: 10px;">
+                    <input type="password" id="reset-confirm-password" class="form-input" placeholder="Confirm New Password" required minlength="6" style="margin-top: 10px;">
                     <button type="submit" id="btn-confirm-reset" class="btn-submit" style="margin-top: 15px; background: linear-gradient(135deg, var(--accent-color) 0%, #2563eb 100%);">Reset Password</button>
                     <a href="#" onclick="showResetStep1(event)" style="font-size: 12px; color: var(--text-muted); display: block; margin-top: 15px;">Request a new code</a>
                 </form>
