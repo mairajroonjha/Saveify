@@ -1515,7 +1515,7 @@ function getFileExtension(str) {
     const parts = cleanSegment.split('.');
     if (parts.length > 1) {
         const ext = parts.pop().toLowerCase();
-        // Ensure it's a valid extension (only apnanumeric, length 2 to 5)
+        // Ensure it's a valid extension (only alphanumeric, length 2 to 5)
         if (/^[a-z0-9]{2,5}$/.test(ext)) {
             return ext;
         }
