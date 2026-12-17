@@ -759,14 +759,14 @@
                     <div style="background: rgba(59, 130, 246, 0.05); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 8px; padding: 15px; margin-bottom: 20px; font-size: 12px; line-height: 1.6; color: var(--text-muted);">
                         <strong style="color: var(--text-main); display: block; margin-bottom: 6px;"><i class="fa-solid fa-circle-info" style="color: var(--accent-color);"></i> DNS CNAME Setup Instructions:</strong>
                         1. Log in to your domain registrar (GoDaddy, Namecheap, Cloudflare, etc.).<br>
-                        2. Add a <code>CNAME</code> record pointing your custom domain (or subdomain) to <code>apna-downloader.pages.dev</code>.<br>
+                        2. Add a <code>CNAME</code> record pointing your custom domain (or subdomain) to <code>saveify.pages.dev</code>.<br>
                         3. Cloudflare Pages automatically provisions free SSL/TLS certificates once the DNS record propagates.
                     </div>
 
                     <form id="custom-domain-form" onsubmit="event.preventDefault(); alert('Custom domain CNAME mapping saved. Automatic SSL provisioning active.');">
                         <div class="form-group" style="margin-bottom: 15px;">
                             <label style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 6px;">Custom Domain Hostname</label>
-                            <input type="text" class="form-input" value="apna-downloader.pages.dev" placeholder="e.g. saveify.app or dl.yourdomain.com">
+                            <input type="text" class="form-input" value="saveify.pages.dev" placeholder="e.g. saveify.app or dl.yourdomain.com">
                         </div>
                         <div style="display: flex; gap: 10px; align-items: center;">
                             <button type="submit" class="btn-submit" style="flex: 1; background: linear-gradient(135deg, var(--accent-color) 0%, #2563eb 100%);"><i class="fa-solid fa-link"></i> Connect Custom Domain</button>
