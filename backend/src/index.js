@@ -398,14 +398,14 @@ export default {
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155;">
                         <h2 style="color: #2563eb; text-align: center; margin-bottom: 20px;">Welcome to Saveify! 🚀</h2>
                         <p>Hi ${first_name},</p>
-                        <p>Thank you for signing up! Your <strong>Free 1-PC Forever</strong> account is active right away — no trial countdown or lockouts.</p>
+                        <p>Thank you for signing up! Your <strong>Free 1-PC Forever</strong> account is active right away with full uncapped download speed.</p>
                         <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #cbd5e1;">
                             <h4 style="margin: 0 0 10px 0; color: #0f172a;">Account Overview:</h4>
                             <p style="margin: 5px 0;"><strong>Registered Email:</strong> ${email}</p>
-                            <p style="margin: 5px 0;"><strong>Current Plan:</strong> Free Forever (1 PC)</p>
+                            <p style="margin: 5px 0;"><strong>Current Plan:</strong> Free Edition (1 PC Forever)</p>
                             <p style="margin: 5px 0;"><strong>Active Device Slots:</strong> 1 PC Slot Included</p>
                         </div>
-                        <p>Want to use Saveify on <strong>2 or 3 PCs</strong> with uncapped Pro download speed? Upgrade anytime from your Customer Portal.</p>
+                        <p>Need to switch computers later? Visit your Customer Portal anytime to unbind your old PC slot.</p>
                         <div style="text-align: center; margin: 30px 0;">
                             <a href="https://saveify.pages.dev/portal" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                         </div>
@@ -614,8 +614,8 @@ export default {
                 if (!devices.includes(deviceId)) {
                     if (devices.length >= slots) {
                         const slotMsg = isFreePlan
-                            ? `Free Plan supports 1 PC (${slots}/${slots} slot active). Unbind your old PC in the Customer Portal or upgrade to a 2+ PC Pro Plan.`
-                            : `Device limit reached (${devices.length}/${slots} PC slots active). Unbind an old PC in the Customer Portal or upgrade your plan.`;
+                            ? `Your 1-PC Free slot (${slots}/${slots}) is already in use on another computer. Open the Customer Portal to unbind your old PC.`
+                            : `Device limit reached (${devices.length}/${slots} PC slots active). Open the Customer Portal to unbind an old PC.`;
                         return new Response(JSON.stringify({
                             success: false,
                             status: "device_limit",
@@ -629,9 +629,9 @@ export default {
                     await env.DB.prepare("UPDATE subscriptions SET active_devices = ? WHERE user_id = ?").bind(JSON.stringify(devices), decoded.userId).run();
                 }
 
-                // Define client speed & connection limits: 1 PC Free = 16 segments / 10 MB/s, Paid Pro = 32 segments / Uncapped
-                const maxSegments = isFreePlan ? 16 : 32;
-                const maxSpeedBytes = isFreePlan ? 10485760 : 0;
+                // Full uncapped performance for 1-PC Free Edition (32 connections, no speed cap)
+                const maxSegments = 32;
+                const maxSpeedBytes = 0;
 
                 return new Response(JSON.stringify({
                     success: true,
@@ -1188,14 +1188,14 @@ export default {
                         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155;">
                             <h2 style="color: #2563eb; text-align: center; margin-bottom: 20px;">Welcome to Saveify! 🚀</h2>
                             <p>Hi ${firstName},</p>
-                            <p>Thank you for signing up using Google! Your <strong>Free 1-PC Forever</strong> account is active right away — no trial countdown or lockouts.</p>
+                            <p>Thank you for signing up using Google! Your <strong>Free 1-PC Forever</strong> account is active right away with full uncapped download speed.</p>
                             <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #cbd5e1;">
                                 <h4 style="margin: 0 0 10px 0; color: #0f172a;">Account Overview:</h4>
                                 <p style="margin: 5px 0;"><strong>Registered Email:</strong> ${email}</p>
-                                <p style="margin: 5px 0;"><strong>Current Plan:</strong> Free Forever (1 PC)</p>
+                                <p style="margin: 5px 0;"><strong>Current Plan:</strong> Free Edition (1 PC Forever)</p>
                                 <p style="margin: 5px 0;"><strong>Active Device Slots:</strong> 1 PC Slot Included</p>
                             </div>
-                            <p>Want to use Saveify on <strong>2 or 3 PCs</strong> with uncapped Pro download speed? Upgrade anytime from your Customer Portal.</p>
+                            <p>Need to switch computers later? Visit your Customer Portal anytime to unbind your old PC slot.</p>
                             <div style="text-align: center; margin: 30px 0;">
                                 <a href="https://saveify.pages.dev/portal" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                             </div>

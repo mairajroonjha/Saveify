@@ -77,90 +77,29 @@ function renderPricing() {
     
     container.innerHTML = "";
 
-    // Always render 1 PC Free Forever starter card first (Freemium tier)
+    // Render 1 PC Free Forever Edition card (2/3 PC paid packs intentionally hidden for now)
     const freeCard = document.createElement("div");
-    freeCard.className = "pricing-card-3d";
+    freeCard.className = "pricing-card-3d popular";
     freeCard.innerHTML = `
         <div class="pricing-badge" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">Free Forever</div>
         <div>
             <div class="pricing-header">
-                <h3>1 PC Starter</h3>
-                <p>Free forever for individual use on 1 computer</p>
+                <h3>1 PC Free Edition</h3>
+                <p>Full uncapped downloading on 1 Windows PC</p>
             </div>
             <div class="pricing-price">
                 Rs. 0 <span>/ forever</span>
             </div>
             <ul class="pricing-features">
-                <li><i class="fa-solid fa-check"></i> 1 Active PC Slot Included</li>
-                <li><i class="fa-solid fa-check"></i> Up to 16 parallel connections</li>
-                <li><i class="fa-solid fa-check"></i> YouTube, playlists &amp; universal capture</li>
-                <li><i class="fa-solid fa-check"></i> No time limit or credit card required</li>
+                <li><i class="fa-solid fa-check"></i> 1 Active Windows PC Slot</li>
+                <li><i class="fa-solid fa-check"></i> Full 32-connection acceleration</li>
+                <li><i class="fa-solid fa-check"></i> Uncapped download speed &amp; YouTube playlists</li>
+                <li><i class="fa-solid fa-check"></i> Free lifetime updates — no credit card required</li>
             </ul>
         </div>
-        <button class="pricing-btn-3d" onclick="window.location.href='portal.html'">Start Free (1 PC)</button>
+        <button class="pricing-btn-3d" onclick="window.location.href='portal.html'">Get Started Free</button>
     `;
     container.appendChild(freeCard);
-
-    const filtered = pricingData.filter(p => p.billing_option === activeOption && p.is_enabled !== 0 && p.pc_slots >= 2);
-    
-    // Sort by device slots
-    filtered.sort((a,b) => a.pc_slots - b.pc_slots);
-    
-    filtered.forEach(p => {
-        const hasDiscount = p.promo_discount > 0;
-        const finalPrice = hasDiscount ? (p.price - p.promo_discount) : p.price;
-        const discountPercentage = hasDiscount ? Math.round((p.promo_discount / p.price) * 100) : 0;
-        
-        let title = `${p.pc_slots} PC Plan`;
-        if (discountPercentage > 0) {
-            if (p.pc_slots === 1) title = `1 PC Plan (Save ~${discountPercentage}%)`;
-            else if (p.pc_slots === 2) title = `2 PCs Pack (Save ~${discountPercentage}%)`;
-            else if (p.pc_slots === 3) title = `3 PCs Pack (Save ~${discountPercentage}%)`;
-        } else {
-            if (p.pc_slots === 2) title = "2 PCs Pack (Save ~25%)";
-            if (p.pc_slots === 3) title = "3 PCs Pack (Save ~33%)";
-        }
-        
-        let sub = `Perfect for individual downloaders`;
-        if (p.pc_slots === 2) sub = `Great for home computers & laptops`;
-        if (p.pc_slots === 3) sub = `Best value pack for small families`;
-        
-        const card = document.createElement("div");
-        card.className = `pricing-card-3d ${p.pc_slots === 2 ? 'popular' : ''}`;
-        
-        const isComingSoon = p.is_enabled === 2;
-        
-        card.innerHTML = `
-            ${isComingSoon ? '<div class="pricing-badge" style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);">Coming Soon</div>' : (p.pc_slots === 2 ? '<div class="pricing-badge">Best Value</div>' : '')}
-            <div>
-                <div class="pricing-header">
-                    <h3>${title}</h3>
-                    <p>${sub}</p>
-                </div>
-                <div class="pricing-price">
-                    ${isComingSoon ? '' : (hasDiscount ? `<span class="original-price">Rs. ${p.price.toFixed(2)}</span>` : '')}
-                    ${isComingSoon ? 'TBA' : `Rs. ${finalPrice.toFixed(2)}`}
-                    <span>${isComingSoon ? '' : `/ ${p.billing_option}`}</span>
-                </div>
-                ${!isComingSoon && hasDiscount ? (
-                    p.user_custom_discount > 0 ?
-                    `<div style="color: var(--accent-color); font-size: 12px; font-weight: 700; margin-bottom: 15px;"><i class="fa-solid fa-gift"></i> Personalized Account Discount: ${discountPercentage}% OFF applied!</div>` :
-                    `<div style="color: var(--success-color); font-size: 12px; font-weight: 700; margin-bottom: 15px;"><i class="fa-solid fa-tags"></i> SALE: ${discountPercentage}% OFF applied!</div>`
-                ) : ''}
-                <ul class="pricing-features">
-                    <li><i class="fa-solid fa-check"></i> ${p.pc_slots} Active Device Slot(s)</li>
-                    <li><i class="fa-solid fa-check"></i> Max connections segment caps (32 segments)</li>
-                    <li><i class="fa-solid fa-check"></i> Uncapped maximum download speed</li>
-                    <li><i class="fa-solid fa-check"></i> Free lifetime updates</li>
-                </ul>
-            </div>
-            ${isComingSoon ? 
-                `<button class="pricing-btn-3d" style="background: rgba(255,255,255,0.05) !important; border-bottom: 4px solid rgba(255,255,255,0.1) !important; color: var(--text-muted) !important; cursor: not-allowed;" disabled>Coming Soon</button>` : 
-                `<button class="pricing-btn-3d" onclick="buyPlan('${p.id}')">Get Started</button>`
-            }
-        `;
-        container.appendChild(card);
-    });
 }
 
 function buyPlan(planId) {

@@ -86,10 +86,10 @@ settings.deviceId = getPermanentMachineId();
 settingsManager.save(settings);
 
 let licenseStatus = {
-    status: 'trial', // 'trial', 'active', 'expired'
+    status: 'free', // 'free', 'active', 'expired', 'device_limit'
     limits: {
-        maxSegments: 16,
-        maxSpeedBytes: 10485760 // 10 MB/s
+        maxSegments: 32,
+        maxSpeedBytes: 0 // Uncapped
     }
 };
 
@@ -181,11 +181,11 @@ async function verifyLicenseStatus() {
         return data;
     } catch (e) {
         console.error('License verification failed:', e);
-        // Offline mode fallback: safe local limits (1 PC Free tier)
+        // Offline mode fallback: safe local limits (1 PC Free tier - uncapped)
         return { 
             success: true, 
             status: 'free', 
-            limits: { maxSegments: 16, maxSpeedBytes: 10485760 } 
+            limits: { maxSegments: 32, maxSpeedBytes: 0 } 
         };
     }
 }
@@ -1086,7 +1086,7 @@ if (!gotTheLock) {
                 if (license) {
                     licenseStatus = {
                         status: license.status, // 'free', 'active', 'expired', 'device_limit'
-                        limits: license.limits || { maxSegments: 16, maxSpeedBytes: 10485760 }
+                        limits: license.limits || { maxSegments: 32, maxSpeedBytes: 0 }
                     };
                 }
                 createMainWindow();
@@ -1352,7 +1352,7 @@ ipcMain.handle('activate-free-trial', async () => {
             if (verify) {
                 licenseStatus = {
                     status: verify.status,
-                    limits: verify.limits || { maxSegments: 16, maxSpeedBytes: 10485760 }
+                    limits: verify.limits || { maxSegments: 32, maxSpeedBytes: 0 }
                 };
             }
         }
@@ -1379,7 +1379,7 @@ ipcMain.handle('downgrade-to-free', async () => {
             if (verify) {
                 licenseStatus = {
                     status: verify.status,
-                    limits: verify.limits || { maxSegments: 16, maxSpeedBytes: 10485760 }
+                    limits: verify.limits || { maxSegments: 32, maxSpeedBytes: 0 }
                 };
             }
         }

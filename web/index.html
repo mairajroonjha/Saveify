@@ -36,11 +36,10 @@
           "applicationCategory": "UtilitiesApplication",
           "downloadUrl": "https://github.com/mairajroonjha/saveify/releases/download/v1.0.0/Saveify.Setup.1.0.0.exe",
           "offers": {
-            "@type": "AggregateOffer",
+            "@type": "Offer",
             "priceCurrency": "PKR",
-            "lowPrice": "270",
-            "highPrice": "6800",
-            "offerCount": "9"
+            "price": "0",
+            "availability": "https://schema.org/InStock"
           }
         },
         {
@@ -68,15 +67,15 @@
               "name": "Is Saveify free to use?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes! Saveify is free forever on 1 PC with multithreaded downloading. If you need 2 or 3 PCs with uncapped Pro speed, you can upgrade anytime."
+                "text": "Yes! Saveify is 100% free forever for 1 PC with full 32-segment uncapped download speed and playlist downloads."
               }
             },
             {
               "@type": "Question",
-              "name": "Can I manage multiple device licenses?",
+              "name": "How can I move my free 1-PC slot to another computer?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Absolutely. With our 2-PC and 3-PC Pro plans, you can bind multiple Windows computers to your subscription and easily unbind an old PC anytime via the Customer Portal."
+                "text": "If you switch PCs or reinstall Windows, simply log into the Customer Portal and unbind your old machine slot in one click."
               }
             }
           ]
@@ -136,7 +135,8 @@
                 <a href="#hero-section" class="active" onclick="closeMobileMenu()">Home</a>
                 <a href="#features" onclick="closeMobileMenu()">Features</a>
                 <a href="#install-guide" onclick="closeMobileMenu()">Setup Guide</a>
-                <a href="#pricing" onclick="closeMobileMenu()">Pricing</a>
+                <a href="#pricing" onclick="closeMobileMenu()">Free Edition</a>
+                <a href="#sponsor" onclick="closeMobileMenu()">Sponsor</a>
                 <a href="#faq-section" onclick="closeMobileMenu()">FAQ</a>
                 <a href="#support-section" onclick="closeMobileMenu()">Support</a>
                 <a href="#contact-section" onclick="closeMobileMenu()">Contact Us</a>
@@ -170,14 +170,14 @@
                     <span style="background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Speed Downloading</span>
                 </h1>
                 <p style="color: var(--text-muted); font-size: 15px; margin-bottom: 30px; line-height: 1.7; max-width: 550px;">
-                    Experience up to 5x faster file transfers, YouTube playlist capturing, customizable dark/light theme options, and integrated download security protection. <strong>Free forever on 1 PC</strong> — upgrade only when you need 2+ PCs.
+                    Experience up to 5x faster file transfers, YouTube playlist capturing, customizable dark/light theme options, and integrated download security protection. <strong>100% Free Forever for 1 PC</strong> with full uncapped download speeds.
                 </p>
                 <div style="display: flex; gap: 15px; flex-wrap: wrap;">
                     <a href="https://github.com/mairajroonjha/saveify/releases/download/v1.0.0/Saveify.Setup.1.0.0.exe" class="btn-nav" style="padding: 14px 28px; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 10px 20px var(--accent-glow);" download>
                         <i class="fa-solid fa-cloud-arrow-down"></i> Download Free (1 PC)
                     </a>
-                    <a href="#pricing" class="btn-pricing" style="width: auto; padding: 14px 28px; border-radius: 6px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center;">
-                        2+ PC Pro Plans
+                    <a href="#sponsor" class="btn-pricing" style="width: auto; padding: 14px 28px; border-radius: 6px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
+                        <i class="fa-solid fa-heart" style="color: #ec4899;"></i> Sponsor Saveify
                     </a>
                 </div>
             </div>
@@ -459,22 +459,100 @@
             </div>
         </section>
 
-        <!-- Pricing Section -->
+        <!-- Free Plan & Sponsorship Section -->
         <section id="pricing" style="scroll-margin-top: 160px;">
-            <div style="text-align: center; margin-bottom: 40px;">
-                <h2 style="font-size: 28px; font-weight: 800; margin-bottom: 10px;">Flexible Licensing Plans (PKR)</h2>
-                <p style="color: var(--text-muted); font-size: 14px;">Secure local checkouts and instant activation keys in Pakistani Rupees.</p>
+            <div style="text-align: center; margin-bottom: 35px;">
+                <h2 style="font-size: 28px; font-weight: 800; margin-bottom: 10px;">100% Free Edition (1 PC)</h2>
+                <p style="color: var(--text-muted); font-size: 14px;">Full speed, 32-segment acceleration, and zero paywalls for every Windows user.</p>
             </div>
 
-            <div class="pricing-tabs" style="margin-bottom: 40px;">
+            <div class="pricing-tabs" style="display: none;">
                 <button class="tab-btn active" onclick="switchBilling('monthly')">Monthly Plans</button>
                 <button class="tab-btn" onclick="switchBilling('yearly')">Yearly Plans</button>
                 <button class="tab-btn" onclick="switchBilling('lifetime')">Lifetime Licenses</button>
             </div>
 
-            <!-- Dynamic pricing grid loaded via app.js -->
-            <div class="pricing-grid" id="pricing-grid-container">
-                <!-- Cards populated dynamically -->
+            <!-- Dynamic pricing grid loaded via app.js (shows 1-PC Free Forever) -->
+            <div class="pricing-grid" id="pricing-grid-container" style="max-width: 440px; margin: 0 auto;">
+                <!-- Card populated dynamically -->
+            </div>
+        </section>
+
+        <!-- Sponsor Saveify Section -->
+        <section id="sponsor" style="scroll-margin-top: 160px;">
+            <div style="text-align: center; margin-bottom: 40px;">
+                <span style="display: inline-block; padding: 6px 14px; border-radius: 20px; background: rgba(236, 72, 153, 0.12); color: #f472b6; font-size: 12px; font-weight: 700; margin-bottom: 12px; border: 1px solid rgba(236, 72, 153, 0.28);">
+                    <i class="fa-solid fa-heart"></i> COMMUNITY POWERED
+                </span>
+                <h2 style="font-size: 28px; font-weight: 800; margin-bottom: 10px;">Sponsor Saveify Development</h2>
+                <p style="color: var(--text-muted); font-size: 14px; max-width: 620px; margin: 0 auto;">
+                    Saveify is free on 1 PC with zero ads and uncapped download speeds. If Saveify saves you time, consider supporting hosting, updates, and ongoing maintenance.
+                </p>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px;">
+                <!-- EasyPaisa Sponsor Card -->
+                <div class="card-glass card-3d" style="padding: 25px; text-align: left; border-color: rgba(37, 211, 102, 0.28); display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; color: #25d366; margin-bottom: 14px;">
+                            <i class="fa-solid fa-mobile-screen-button"></i> EasyPaisa Support
+                        </div>
+                        <div style="font-size: 12px; color: var(--text-muted);">Account Title</div>
+                        <div style="font-size: 14px; font-weight: 600; margin-bottom: 10px;">Miraj Ahmed</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">Mobile Number</div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
+                            <code style="font-size: 15px; font-weight: 700; color: var(--accent-color); font-family: monospace;">03332876228</code>
+                            <button type="button" onclick="copySponsorText('03332876228', this)" style="background: rgba(255,255,255,0.08); border: 1px solid var(--border-color); color: var(--text-main); border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer;">Copy</button>
+                        </div>
+                        <div style="font-size: 11px; color: var(--text-muted); word-break: break-all;">IBAN: PK48TMFB0000000073254067</div>
+                    </div>
+                    <button type="button" onclick="openIndexQRModal('easypaisa')" class="btn-pricing" style="margin-top: 18px; width: 100%; border-radius: 8px; padding: 10px; font-size: 13px; border-color: rgba(37, 211, 102, 0.4); color: #25d366; background: rgba(37, 211, 102, 0.1);">
+                        <i class="fa-solid fa-qrcode"></i> View EasyPaisa QR Code
+                    </button>
+                </div>
+
+                <!-- NayaPay / Raast Sponsor Card -->
+                <div class="card-glass card-3d" style="padding: 25px; text-align: left; border-color: rgba(59, 130, 246, 0.28); display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; color: var(--accent-color); margin-bottom: 14px;">
+                            <i class="fa-solid fa-wallet"></i> NayaPay / Raast
+                        </div>
+                        <div style="font-size: 12px; color: var(--text-muted);">Account Title</div>
+                        <div style="font-size: 14px; font-weight: 600; margin-bottom: 10px;">Mairaj Ahmed</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">NayaPay Number</div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
+                            <code style="font-size: 15px; font-weight: 700; color: var(--accent-color); font-family: monospace;">03332876228</code>
+                            <button type="button" onclick="copySponsorText('03332876228', this)" style="background: rgba(255,255,255,0.08); border: 1px solid var(--border-color); color: var(--text-main); border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer;">Copy</button>
+                        </div>
+                        <div style="font-size: 11px; color: var(--text-muted); word-break: break-all;">Raast ID: PK71NAYA1234503332876228</div>
+                    </div>
+                    <button type="button" onclick="openIndexQRModal('nayapay')" class="btn-pricing" style="margin-top: 18px; width: 100%; border-radius: 8px; padding: 10px; font-size: 13px; border-color: rgba(59, 130, 246, 0.4); color: var(--accent-color); background: rgba(59, 130, 246, 0.1);">
+                        <i class="fa-solid fa-qrcode"></i> View NayaPay QR Code
+                    </button>
+                </div>
+
+                <!-- GitHub & Community Support Card -->
+                <div class="card-glass card-3d" style="padding: 25px; text-align: left; border-color: rgba(236, 72, 153, 0.28); display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; color: #f472b6; margin-bottom: 14px;">
+                            <i class="fa-brands fa-github"></i> Community &amp; GitHub
+                        </div>
+                        <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 12px;">
+                            Want to support Saveify for free or sponsor from abroad? Star our GitHub repository, report bugs, or reach out for custom sponsorships &amp; team deployments.
+                        </p>
+                        <div style="font-size: 12px; color: var(--success-color); font-weight: 600;">
+                            <i class="fa-solid fa-star"></i> Every star, share, and sponsorship keeps Saveify fast and free!
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-top: 18px;">
+                        <a href="https://github.com/mairajroonjha/Saveify" target="_blank" rel="noopener noreferrer" class="btn-pricing" style="flex: 1; text-align: center; border-radius: 8px; padding: 10px; font-size: 13px; text-decoration: none;">
+                            <i class="fa-brands fa-github"></i> Star on GitHub
+                        </a>
+                        <a href="#contact-section" class="btn-pricing" style="flex: 1; text-align: center; border-radius: 8px; padding: 10px; font-size: 13px; text-decoration: none; border-color: rgba(236, 72, 153, 0.4); color: #f472b6;">
+                            <i class="fa-solid fa-envelope"></i> Contact
+                        </a>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -511,22 +589,22 @@
                 <!-- FAQ Item 3 -->
                 <div class="card-glass faq-item" onclick="toggleFaq(this)" style="padding: 20px; cursor: pointer; transition: all 0.3s; border-radius: 10px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <h4 style="font-size: 15px; margin: 0; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px;"><i class="fa-solid fa-circle-check" style="color: var(--accent-color);"></i> Is Saveify free to use?</h4>
+                        <h4 style="font-size: 15px; margin: 0; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px;"><i class="fa-solid fa-circle-check" style="color: var(--accent-color);"></i> Is Saveify completely free to use?</h4>
                         <span class="faq-icon" style="transition: transform 0.3s; color: var(--text-muted);"><i class="fa-solid fa-chevron-down"></i></span>
                     </div>
                     <div class="faq-answer" style="max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out; margin-top: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5;">
-                        <p style="margin-top: 12px; margin-bottom: 0;">Yes! Saveify is completely free forever on 1 PC with 16-segment acceleration and playlist downloads. When you want 2 or 3 PCs and uncapped Pro speed, upgrade anytime.</p>
+                        <p style="margin-top: 12px; margin-bottom: 0;">Yes! Saveify is 100% free forever for 1 PC with full 32-segment acceleration, uncapped speed, and YouTube playlist downloads.</p>
                     </div>
                 </div>
 
                 <!-- FAQ Item 4 -->
                 <div class="card-glass faq-item" onclick="toggleFaq(this)" style="padding: 20px; cursor: pointer; transition: all 0.3s; border-radius: 10px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <h4 style="font-size: 15px; margin: 0; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px;"><i class="fa-solid fa-desktop" style="color: var(--accent-color);"></i> Can I manage multiple device licenses?</h4>
+                        <h4 style="font-size: 15px; margin: 0; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px;"><i class="fa-solid fa-desktop" style="color: var(--accent-color);"></i> What if I change my computer or reinstall Windows?</h4>
                         <span class="faq-icon" style="transition: transform 0.3s; color: var(--text-muted);"><i class="fa-solid fa-chevron-down"></i></span>
                     </div>
                     <div class="faq-answer" style="max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out; margin-top: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5;">
-                        <p style="margin-top: 12px; margin-bottom: 0;">Absolutely. With our 2-PC and 3-PC Pro plans, you can bind multiple Windows computers to your account. If you switch computers, you can easily unbind an old PC anytime via the Customer Portal.</p>
+                        <p style="margin-top: 12px; margin-bottom: 0;">Every free account includes 1 active PC slot. If you switch laptops or reinstall Windows, just log into the Customer Portal and unbind your old PC slot in one click.</p>
                     </div>
                 </div>
             </div>
@@ -536,21 +614,17 @@
         <section id="support-section" style="scroll-margin-top: 160px;">
             <div style="text-align: center; margin-bottom: 45px;">
                 <h2 style="font-size: 28px; font-weight: 800; margin-bottom: 10px;">Help & Support Center</h2>
-                <p style="color: var(--text-muted); font-size: 14px;">Frequently asked questions and guides about license management.</p>
+                <p style="color: var(--text-muted); font-size: 14px;">Quick guides about your 1-PC free account, device unbinding, and sponsoring Saveify.</p>
             </div>
             
             <div style="display: flex; flex-direction: column; gap: 20px; max-width: 800px; margin: 0 auto;">
                 <div class="card-glass" style="padding: 25px; text-align: left;">
-                    <h4 style="font-size: 15px; color: var(--accent-color); margin-bottom: 10px;"><i class="fa-solid fa-circle-question"></i> How do I request a custom email discount?</h4>
-                    <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">Our administrators can issue special promotional campaign discounts for specific email addresses from the admin panel. Once configured, you will see a personalized gift icon and reduced checkout rates when logging into the portal!</p>
+                    <h4 style="font-size: 15px; color: var(--accent-color); margin-bottom: 10px;"><i class="fa-solid fa-circle-question"></i> How do I unlock my 1-PC slot if I switch computers?</h4>
+                    <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">Sign in to the <a href="portal.html" style="color: var(--accent-color); text-decoration: underline;">Customer Portal</a>, go to Device Slots, and click <strong>Unbind Slot</strong> next to your old PC. Your new computer will bind automatically on login.</p>
                 </div>
                 <div class="card-glass" style="padding: 25px; text-align: left;">
-                    <h4 style="font-size: 15px; color: var(--accent-color); margin-bottom: 10px;"><i class="fa-solid fa-circle-question"></i> What are PC License slots?</h4>
-                    <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">Each subscription has a device allocation limit (e.g. 1 PC, 2 PCs, 3 PCs). If you reach your limit, you can easily release/unbind old device IDs from your online Customer Portal to register a new laptop or computer.</p>
-                </div>
-                <div class="card-glass" style="padding: 25px; text-align: left;">
-                    <h4 style="font-size: 15px; color: var(--accent-color); margin-bottom: 10px;"><i class="fa-solid fa-circle-question"></i> Can I pay in local currency (Pakistani Rupees)?</h4>
-                    <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">Yes! All our packages are priced in Pakistani Rupees (PKR). We support local payments including Easypaisa, JazzCash, Nayapay, and bank transfers for instant manual checkout validations.</p>
+                    <h4 style="font-size: 15px; color: var(--accent-color); margin-bottom: 10px;"><i class="fa-solid fa-heart"></i> How does Sponsoring Saveify work?</h4>
+                    <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">Sponsorship is completely voluntary! If Saveify helps your workflow, you can send any amount via EasyPaisa, NayaPay / Raast in the <a href="#sponsor" style="color: var(--accent-color); text-decoration: underline;">Sponsor section</a> above or star our repository on GitHub.</p>
                 </div>
             </div>
         </section>
@@ -866,6 +940,54 @@
             window.addEventListener("scroll", activateLink);
             activateLink();
         });
+    </script>
+
+    <!-- Sponsor QR Code Modal -->
+    <div id="index-qr-modal" onclick="closeIndexQRModal()" style="position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 2000; backdrop-filter: blur(6px); padding: 20px;">
+        <div class="card-glass" onclick="event.stopPropagation()" style="max-width: 380px; width: 100%; text-align: center; padding: 26px; position: relative; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 14px;">
+            <button type="button" onclick="closeIndexQRModal()" style="position: absolute; top: 14px; right: 14px; background: transparent; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 id="index-qr-title" style="font-size: 17px; margin-bottom: 8px; font-weight: 700;">Sponsor QR Code</h3>
+            <p id="index-qr-subtitle" style="font-size: 12px; color: var(--text-muted); margin-bottom: 18px; line-height: 1.4;">Scan this QR code to support Saveify.</p>
+            <div style="background: white; padding: 10px; border-radius: 8px; display: inline-block; margin-bottom: 18px;">
+                <img id="index-qr-img" src="" alt="Sponsor QR Code" style="max-width: 260px; max-height: 340px; display: block; object-fit: contain; margin: 0 auto; border-radius: 4px;">
+            </div>
+            <button type="button" class="btn-pricing" style="width: 100%; padding: 10px; border-radius: 8px; font-weight: 600;" onclick="closeIndexQRModal()">Close Preview</button>
+        </div>
+    </div>
+
+    <script>
+        function openIndexQRModal(provider) {
+            const modal = document.getElementById("index-qr-modal");
+            const title = document.getElementById("index-qr-title");
+            const subtitle = document.getElementById("index-qr-subtitle");
+            const img = document.getElementById("index-qr-img");
+            if (!modal || !title || !subtitle || !img) return;
+            if (provider === 'easypaisa') {
+                title.innerText = "EasyPaisa Support QR Code";
+                subtitle.innerText = "Scan in your EasyPaisa app to support Miraj Ahmed (03332876228).";
+                img.src = "easypaisa_qr.jpg";
+            } else {
+                title.innerText = "NayaPay / Raast Support QR Code";
+                subtitle.innerText = "Scan in your NayaPay / banking app to support Mairaj Ahmed (03332876228).";
+                img.src = "nayapay_qr.jpg";
+            }
+            modal.style.display = "flex";
+        }
+        function closeIndexQRModal() {
+            const modal = document.getElementById("index-qr-modal");
+            if (modal) modal.style.display = "none";
+        }
+        function copySponsorText(val, btn) {
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(val).then(() => {
+                    const prev = btn.innerText;
+                    btn.innerText = "Copied!";
+                    setTimeout(() => { btn.innerText = prev; }, 1600);
+                });
+            }
+        }
     </script>
 
     <!-- Functional Storage Consent Banner -->

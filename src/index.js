@@ -365,10 +365,10 @@ async function init() {
                         lockIcon.style.filter = "drop-shadow(0 0 10px rgba(245, 158, 11, 0.35))";
                     }
                     if (paywallLockMessage) {
-                        paywallLockMessage.innerText = data.message || "Your active PC slot is already bound to another computer. Unbind it in the Customer Portal or upgrade to a 2+ PC Pro Plan.";
+                        paywallLockMessage.innerText = data.message || "Your active 1-PC slot is already bound to another computer. Unbind your old PC in the Customer Portal to switch devices.";
                     }
                     if (btnPaywallBuy) {
-                        btnPaywallBuy.innerHTML = `<i class="fa-solid fa-up-right-from-square"></i> Unbind / Upgrade in Portal`;
+                        btnPaywallBuy.innerHTML = `<i class="fa-solid fa-up-right-from-square"></i> Unbind PC in Portal`;
                         btnPaywallBuy.dataset.action = "portal";
                     }
                 } else {
@@ -2910,7 +2910,7 @@ async function loadProfilePortal() {
 
             const btnBuy = document.getElementById("btn-profile-buy");
             const btnActivate = document.getElementById("btn-profile-activate");
-            if (btnBuy) btnBuy.style.display = "flex";
+            if (btnBuy) btnBuy.style.display = "none";
             if (btnActivate) btnActivate.style.display = "none";
 
             // Fill current local device id
@@ -2971,7 +2971,17 @@ if (topProfileWidget) {
     });
 }
 
-// Bind buy button inside profile container
+// Bind sponsor button inside profile container
+const btnProfileSponsor = document.getElementById("btn-profile-sponsor");
+if (btnProfileSponsor) {
+    btnProfileSponsor.addEventListener('click', () => {
+        if (window.api && window.api.openExternal) {
+            window.api.openExternal('https://saveify.pages.dev/#sponsor');
+        }
+    });
+}
+
+// Bind buy button inside profile container (hidden in 1-PC free mode)
 const btnProfileBuy = document.getElementById("btn-profile-buy");
 if (btnProfileBuy) {
     btnProfileBuy.addEventListener('click', () => {

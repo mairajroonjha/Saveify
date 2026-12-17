@@ -53,31 +53,9 @@ async function init() {
 }
 
 function checkPendingUpgrade() {
-    const billing = sessionStorage.getItem("pending_upgrade_billing");
-    const slots = sessionStorage.getItem("pending_upgrade_slots");
-    if (!billing || !slots) return;
-    
+    // 2/3-PC paid upgrades temporarily hidden while Saveify runs in 1-PC Free Edition
     sessionStorage.removeItem("pending_upgrade_billing");
     sessionStorage.removeItem("pending_upgrade_slots");
-    
-    switchPortalTab('upgrade');
-    
-    const billingSelect = document.getElementById("upgrade-billing-term");
-    if (billingSelect) {
-        billingSelect.value = billing;
-        loadUpgradePrices();
-        
-        setTimeout(() => {
-            const radios = document.getElementsByName("upgrade-plan");
-            for (let r of radios) {
-                const plan = pricingData.find(p => p.id === parseInt(r.value, 10));
-                if (plan && plan.pc_slots === parseInt(slots, 10)) {
-                    r.click();
-                    break;
-                }
-            }
-        }, 150);
-    }
 }
 
 function showAuth() {

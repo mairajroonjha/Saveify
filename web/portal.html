@@ -320,16 +320,19 @@
             <div class="section-title" style="text-align: left; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
                 <div>
                     <h2>Welcome, <span id="dashboard-user-name" style="color: var(--accent-color);">User</span>!</h2>
-                    <p>Manage your license slots, active devices, and subscriptions.</p>
+                    <p>Manage your free 1-PC device slot and unbind old computers anytime.</p>
                 </div>
-                <!-- Portal Tabs -->
+                <!-- Portal Tabs (Upgrade hidden in 1-PC Free mode; Sponsor shortcut visible) -->
                 <div style="display: flex; gap: 10px; background: rgba(0,0,0,0.2); padding: 5px; border-radius: 8px; border: 1px solid var(--border-color);">
                     <button id="portal-tab-devices" class="action-btn active" style="border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600;" onclick="switchPortalTab('devices')">
-                        <i class="fa-solid fa-microchip"></i> Device Slots
+                        <i class="fa-solid fa-microchip"></i> Device Slot (1 PC Free)
                     </button>
-                    <button id="portal-tab-upgrade" class="action-btn" style="border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600;" onclick="switchPortalTab('upgrade')">
+                    <button id="portal-tab-upgrade" class="action-btn" style="display: none; border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600;" onclick="switchPortalTab('upgrade')">
                         <i class="fa-solid fa-credit-card"></i> Upgrade License
                     </button>
+                    <a href="index.html#sponsor" class="action-btn" style="border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600; background: linear-gradient(135deg, rgba(236, 72, 153, 0.2), rgba(139, 92, 246, 0.2)); color: #f472b6; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-heart"></i> Sponsor Saveify
+                    </a>
                 </div>
             </div>
 
