@@ -49,6 +49,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Saveify",
+      "artifactName": "Saveify.Setup.${version}.${ext}",
       "deleteAppDataOnUninstall": true,
       "include": "build/installer.nsh"
     },
