@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('api', {
     getSubscriptionDetails: () => ipcRenderer.invoke('get-subscription-details'),
     unbindDeviceSlot: (deviceId) => ipcRenderer.invoke('unbind-device-slot', deviceId),
     activateFreeTrial: () => ipcRenderer.invoke('activate-free-trial'),
+    downgradeToFree: () => ipcRenderer.invoke('downgrade-to-free'),
     startGoogleAuth: () => ipcRenderer.invoke('start-google-auth'),
     extractUniversalInfo: (url) => ipcRenderer.invoke('extract-universal-info', url),
 

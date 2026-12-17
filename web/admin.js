@@ -59,7 +59,12 @@ async function init() {
             } else if (val === 'yearly') {
                 now.setDate(now.getDate() + 365);
             } else if (val === 'trial') {
-                now.setDate(now.getDate() + 15);
+                picker.value = "";
+                const slotsEl = document.getElementById("edit-pc-slots");
+                const statusEl = document.getElementById("edit-status");
+                if (slotsEl) slotsEl.value = "1";
+                if (statusEl) statusEl.value = "active";
+                return;
             } else {
                 picker.value = "";
                 return;
@@ -233,19 +238,8 @@ function renderUsers(usersList = usersCached) {
         let statusBadge = '';
         
         if (u.plan_type === 'trial') {
-            if (!u.trial_end) {
-                statusBadge = `<span class="badge info" style="background: rgba(59, 130, 246, 0.15); color: var(--accent-color); border: 1px solid rgba(59, 130, 246, 0.3); padding: 4px 8px; border-radius: 4px; font-size: 11px;">NOT STARTED</span>`;
-                expiry = '-';
-            } else {
-                const isTrialActive = new Date(u.trial_end) > new Date() && u.status === 'active';
-                if (isTrialActive) {
-                    statusBadge = `<span class="badge success">ACTIVE</span>`;
-                    expiry = new Date(u.trial_end).toLocaleDateString();
-                } else {
-                    statusBadge = `<span class="badge danger">EXPIRED</span>`;
-                    expiry = new Date(u.trial_end).toLocaleDateString();
-                }
-            }
+            statusBadge = `<span class="badge success">ACTIVE</span>`;
+            expiry = 'Free Forever';
         } else if (u.plan_type === 'monthly' || u.plan_type === 'yearly') {
             if (u.trial_end) {
                 const isPlanActive = new Date(u.trial_end) > new Date() && u.status === 'active';
@@ -289,7 +283,7 @@ function renderUsers(usersList = usersCached) {
             <td style="font-family: monospace; font-size: 11px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${u.id}</td>
             <td style="font-weight: 600;">${fullName}</td>
             <td style="font-weight: 500; color: var(--text-muted);">${u.email}</td>
-            <td><span class="badge ${u.plan_type === 'trial' ? 'warning' : 'success'}">${u.plan_type.toUpperCase()}</span></td>
+            <td><span class="badge ${u.plan_type === 'trial' ? 'info' : 'success'}" style="${u.plan_type === 'trial' ? 'background: rgba(59, 130, 246, 0.15); color: var(--accent-color); border: 1px solid rgba(59, 130, 246, 0.3);' : ''}">${u.plan_type === 'trial' ? 'FREE (1 PC)' : u.plan_type.toUpperCase()}</span></td>
             <td>${u.pc_slots} Slot(s)</td>
             <td>${statusBadge}</td>
             <td>${expiry}</td>
@@ -518,26 +512,10 @@ function resetUserDevices() {
 }
 
 function resetUserTrial() {
-    const choice = confirm("Press OK to directly grant a new trial now.\nPress CANCEL to reset their trial status to 'Not Started' so they can activate it themselves from their dashboard.");
-    if (choice) {
-        const daysInput = prompt("Enter trial duration in days (e.g. 10, 15, 30):", "15");
-        if (daysInput === null) return;
-        const days = parseInt(daysInput, 10) || 15;
-        const future = new Date();
-        future.setDate(future.getDate() + days);
-        const yyyy = future.getFullYear();
-        const mm = String(future.getMonth() + 1).padStart(2, '0');
-        const dd = String(future.getDate()).padStart(2, '0');
-        const hh = String(future.getHours()).padStart(2, '0');
-        const min = String(future.getMinutes()).padStart(2, '0');
-        document.getElementById("edit-trial-end").value = `${yyyy}-${mm}-${dd}T${hh}:${min}`;
-        document.getElementById("edit-status").value = "active";
-        document.getElementById("edit-plan-type").value = "trial";
-    } else {
-        document.getElementById("edit-trial-end").value = "";
-        document.getElementById("edit-status").value = "expired";
-        document.getElementById("edit-plan-type").value = "trial";
-    }
+    document.getElementById("edit-trial-end").value = "";
+    document.getElementById("edit-status").value = "active";
+    document.getElementById("edit-plan-type").value = "trial";
+    document.getElementById("edit-pc-slots").value = "1";
 }
 
 function openPricingModal(pricingId) {

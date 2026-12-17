@@ -387,33 +387,33 @@ export default {
                 const userId = crypto.randomUUID();
                 const passHash = await hashPassword(password);
 
-                // Insert profile (auto-approved) & inactive trial subscription
+                // Insert profile (auto-approved) & active 1-PC Free Forever subscription
                 await env.DB.batch([
                     env.DB.prepare("INSERT INTO profiles (id, email, password_hash, password_plain, first_name, last_name, approval_status) VALUES (?, ?, ?, ?, ?, ?, 'approved')").bind(userId, email, passHash, password, first_name, last_name),
-                    env.DB.prepare("INSERT INTO subscriptions (user_id, plan_type, status, trial_end) VALUES (?, 'trial', 'expired', NULL)").bind(userId)
+                    env.DB.prepare("INSERT INTO subscriptions (user_id, plan_type, pc_slots, status, trial_end) VALUES (?, 'trial', 1, 'active', NULL)").bind(userId)
                 ]);
 
-                // Send Welcome & Trial Email
+                // Send Welcome Email (1 PC Free Plan)
                 const welcomeHtml = `
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155;">
                         <h2 style="color: #2563eb; text-align: center; margin-bottom: 20px;">Welcome to Saveify! 🚀</h2>
                         <p>Hi ${first_name},</p>
-                        <p>Thank you for signing up! Your account has been registered successfully. You are ready to accelerate your downloads at maximum speed!</p>
+                        <p>Thank you for signing up! Your <strong>Free 1-PC Forever</strong> account is active right away — no trial countdown or lockouts.</p>
                         <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #cbd5e1;">
                             <h4 style="margin: 0 0 10px 0; color: #0f172a;">Account Overview:</h4>
                             <p style="margin: 5px 0;"><strong>Registered Email:</strong> ${email}</p>
-                            <p style="margin: 5px 0;"><strong>Account Status:</strong> Free Trial Active</p>
-                            <p style="margin: 5px 0;"><strong>Active Device Slots:</strong> 1 Slot Enabled</p>
+                            <p style="margin: 5px 0;"><strong>Current Plan:</strong> Free Forever (1 PC)</p>
+                            <p style="margin: 5px 0;"><strong>Active Device Slots:</strong> 1 PC Slot Included</p>
                         </div>
-                        <p>To upgrade your account to the <strong>Lifetime Premium Plan</strong> (unlimited download splitting and speed), simply log in to your portal and submit a payment claim.</p>
+                        <p>Want to use Saveify on <strong>2 or 3 PCs</strong> with uncapped Pro download speed? Upgrade anytime from your Customer Portal.</p>
                         <div style="text-align: center; margin: 30px 0;">
                             <a href="https://saveify.pages.dev/portal" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                         </div>
                         <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify SaaS Platform &copy; 2026. All rights reserved.</p>
+                        <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify Platform &copy; 2026. All rights reserved.</p>
                     </div>
                 `;
-                ctx.waitUntil(sendEmail(email, "Welcome to Saveify - Free Trial Active! 🚀", welcomeHtml, env));
+                ctx.waitUntil(sendEmail(email, "Welcome to Saveify - 1 PC Free Plan Active! 🚀", welcomeHtml, env));
 
                 sendAdminNotification(
                     env, ctx,
@@ -577,28 +577,22 @@ export default {
                     return new Response(JSON.stringify({ success: false, error: "No subscription record found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
 
-                // Check Subscription / Trial Expiration
+                // Freemium Policy: 'trial' plan is 1 PC Free Forever (auto-heals any legacy expired trial rows)
+                const isFreePlan = sub.plan_type === 'trial';
                 let currentStatus = sub.status;
-                let trialDaysLeft = 0;
 
-                if (sub.plan_type !== 'lifetime') {
-                    if (sub.plan_type === 'trial' && !sub.trial_end) {
-                        return new Response(JSON.stringify({
-                            success: false,
-                            status: "trial_not_started",
-                            message: "You have not activated your free trial yet. Start your trial to begin downloading."
-                        }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+                if (isFreePlan) {
+                    currentStatus = 'active';
+                    if (sub.status !== 'active' || sub.trial_end !== null || (sub.pc_slots || 1) !== 1) {
+                        await env.DB.prepare("UPDATE subscriptions SET status = 'active', trial_end = NULL, pc_slots = 1 WHERE user_id = ?")
+                            .bind(decoded.userId).run();
                     }
-                    
-                    if (sub.trial_end) {
-                        const now = new Date();
-                        const end = new Date(sub.trial_end);
-                        if (now > end) {
-                            currentStatus = 'expired';
-                            await env.DB.prepare("UPDATE subscriptions SET status = 'expired' WHERE user_id = ?").bind(decoded.userId).run();
-                        } else if (sub.plan_type === 'trial') {
-                            trialDaysLeft = Math.max(0, Math.ceil((end - now) / (1000 * 60 * 60 * 24)));
-                        }
+                } else if (sub.plan_type !== 'lifetime' && sub.trial_end) {
+                    const now = new Date();
+                    const end = new Date(sub.trial_end);
+                    if (now > end) {
+                        currentStatus = 'expired';
+                        await env.DB.prepare("UPDATE subscriptions SET status = 'expired' WHERE user_id = ?").bind(decoded.userId).run();
                     }
                 }
 
@@ -606,40 +600,45 @@ export default {
                     return new Response(JSON.stringify({
                         success: false,
                         status: "expired",
-                        message: "Your trial period or subscription has expired. Please buy a license to continue downloading."
+                        can_downgrade_free: true,
+                        message: "Your Pro multi-PC subscription has expired. Renew your plan in the Customer Portal or switch back to the 1 PC Free plan."
                     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
 
-                // Verify PC Device slots limit
+                // Strict PC Device slots enforcement (1 PC Free, 2+ PCs Paid)
+                const slots = isFreePlan ? 1 : Math.max(1, sub.pc_slots || 1);
                 let devices = [];
                 try { devices = JSON.parse(sub.active_devices || "[]"); } catch(e) {}
+                devices = Array.isArray(devices) ? devices.filter(Boolean) : [];
 
                 if (!devices.includes(deviceId)) {
-                    const slots = Math.max(1, sub.pc_slots || 1);
-                    if (slots === 1) {
-                        // Single PC plan: automatically update to current device ID (heals legacy random UUIDs after reinstall)
-                        devices = [deviceId];
-                    } else if (devices.length >= slots) {
-                        // Multi-PC plan: keep most recently verified devices up to slot limit
-                        devices = devices.slice(devices.length - slots + 1);
-                        devices.push(deviceId);
-                    } else {
-                        devices.push(deviceId);
+                    if (devices.length >= slots) {
+                        const slotMsg = isFreePlan
+                            ? `Free Plan supports 1 PC (${slots}/${slots} slot active). Unbind your old PC in the Customer Portal or upgrade to a 2+ PC Pro Plan.`
+                            : `Device limit reached (${devices.length}/${slots} PC slots active). Unbind an old PC in the Customer Portal or upgrade your plan.`;
+                        return new Response(JSON.stringify({
+                            success: false,
+                            status: "device_limit",
+                            plan_type: sub.plan_type,
+                            pc_slots: slots,
+                            active_devices_count: devices.length,
+                            message: slotMsg
+                        }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                     }
+                    devices.push(deviceId);
                     await env.DB.prepare("UPDATE subscriptions SET active_devices = ? WHERE user_id = ?").bind(JSON.stringify(devices), decoded.userId).run();
                 }
 
-                // Define client speed & connection limits based on license status
-                const isTrial = sub.plan_type === 'trial';
-                const maxSegments = isTrial ? 16 : 32;
-                const maxSpeedBytes = isTrial ? 10485760 : 0; // 10 MB/s limit for trial users, uncapped for Pro
+                // Define client speed & connection limits: 1 PC Free = 16 segments / 10 MB/s, Paid Pro = 32 segments / Uncapped
+                const maxSegments = isFreePlan ? 16 : 32;
+                const maxSpeedBytes = isFreePlan ? 10485760 : 0;
 
                 return new Response(JSON.stringify({
                     success: true,
-                    status: isTrial ? "trial" : "active",
+                    status: isFreePlan ? "free" : "active",
                     plan_type: sub.plan_type,
-                    pc_slots: sub.pc_slots,
-                    trial_days_left: trialDaysLeft,
+                    pc_slots: slots,
+                    trial_days_left: 0,
                     limits: {
                         maxSegments,
                         maxSpeedBytes
@@ -1071,7 +1070,7 @@ export default {
                 return new Response(JSON.stringify({ success: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
             }
 
-            // 10. ACTIVATE FREE 15-DAY TRIAL (CALLED BY LOGGED IN USER)
+            // 10. LEGACY START-TRIAL & SWITCH-TO-FREE ENDPOINTS
             if (path === "/api/portal/start-trial" && request.method === "POST") {
                 const authHeader = request.headers.get("Authorization");
                 if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -1084,40 +1083,34 @@ export default {
                     return new Response(JSON.stringify({ success: false, error: "Invalid auth token" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
 
-                const sub = await env.DB.prepare("SELECT trial_end FROM subscriptions WHERE user_id = ?").bind(decoded.userId).first();
-                if (!sub) {
-                    return new Response(JSON.stringify({ success: false, error: "Subscription record missing" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+                await env.DB.prepare("UPDATE subscriptions SET plan_type = 'trial', pc_slots = 1, status = 'active', trial_end = NULL WHERE user_id = ?")
+                    .bind(decoded.userId).run();
+
+                return new Response(JSON.stringify({ success: true, message: "Your 1 PC Free Forever plan is active!" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+            }
+
+            if (path === "/api/portal/downgrade-free" && request.method === "POST") {
+                const authHeader = request.headers.get("Authorization");
+                if (!authHeader || !authHeader.startsWith("Bearer ")) {
+                    return new Response(JSON.stringify({ success: false, error: "Unauthorized access" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
 
-                if (sub.trial_end) {
-                    return new Response(JSON.stringify({ success: false, error: "You have already activated your free trial." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+                const token = authHeader.substring(7);
+                const decoded = await verifyJwt(token, JWT_SECRET);
+                if (!decoded) {
+                    return new Response(JSON.stringify({ success: false, error: "Invalid auth token" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
                 }
 
-                const sysSettings = await getSystemSettings(env);
-                const trialDays = parseInt(sysSettings.trial_days || "15", 10) || 15;
+                const sub = await env.DB.prepare("SELECT active_devices FROM subscriptions WHERE user_id = ?").bind(decoded.userId).first();
+                let devices = [];
+                try { devices = JSON.parse((sub && sub.active_devices) || "[]"); } catch(e) {}
+                // Keep at most the most recently bound PC slot when moving to 1-PC Free
+                const keptDevices = Array.isArray(devices) && devices.length > 0 ? [devices[devices.length - 1]] : [];
 
-                const trialEndDate = new Date();
-                trialEndDate.setDate(trialEndDate.getDate() + trialDays);
+                await env.DB.prepare("UPDATE subscriptions SET plan_type = 'trial', pc_slots = 1, status = 'active', trial_end = NULL, active_devices = ? WHERE user_id = ?")
+                    .bind(JSON.stringify(keptDevices), decoded.userId).run();
 
-                await env.DB.prepare("UPDATE subscriptions SET plan_type = 'trial', status = 'active', trial_end = ? WHERE user_id = ?")
-                    .bind(trialEndDate.toISOString(), decoded.userId).run();
-
-                const profile = await env.DB.prepare("SELECT email, first_name, last_name FROM profiles WHERE id = ?").bind(decoded.userId).first();
-                const userName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'User';
-                const userEmail = profile ? profile.email : (decoded.email || 'N/A');
-
-                sendAdminNotification(
-                    env, ctx,
-                    `Free Trial Activated: ${userEmail}`,
-                    `${trialDays}-Day Free Trial Activated`,
-                    `<p style="margin: 6px 0; color: #cbd5e1;"><strong>User Name:</strong> ${userName}</p>
-                     <p style="margin: 6px 0; color: #cbd5e1;"><strong>Email:</strong> ${userEmail}</p>
-                     <p style="margin: 6px 0; color: #cbd5e1;"><strong>Plan Activated:</strong> Free Trial (${trialDays} Days)</p>
-                     <p style="margin: 6px 0; color: #cbd5e1;"><strong>PC Slots:</strong> 1 Slot</p>
-                     <p style="margin: 6px 0; color: #cbd5e1;"><strong>Trial Expiry Date:</strong> ${trialEndDate.toLocaleDateString()}</p>`
-                );
-
-                return new Response(JSON.stringify({ success: true, message: "Free trial activated successfully!" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+                return new Response(JSON.stringify({ success: true, message: "Switched to 1 PC Free Forever plan!" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
             }
 
             // 11. GOOGLE SIGNIN / REGISTRATION ENDPOINT
@@ -1187,30 +1180,30 @@ export default {
 
                     await env.DB.batch([
                         env.DB.prepare("INSERT INTO profiles (id, email, password_hash, password_plain, first_name, last_name, approval_status) VALUES (?, ?, ?, 'Signed in via Google', ?, ?, 'approved')").bind(userId, email, passHash, firstName, lastName),
-                        env.DB.prepare("INSERT INTO subscriptions (user_id, plan_type, status, trial_end) VALUES (?, 'trial', 'expired', NULL)").bind(userId)
+                        env.DB.prepare("INSERT INTO subscriptions (user_id, plan_type, pc_slots, status, trial_end) VALUES (?, 'trial', 1, 'active', NULL)").bind(userId)
                     ]);
 
-                    // Send Welcome & Trial Email
+                    // Send Welcome Email (1 PC Free Plan)
                     const welcomeHtml = `
                         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155;">
                             <h2 style="color: #2563eb; text-align: center; margin-bottom: 20px;">Welcome to Saveify! 🚀</h2>
                             <p>Hi ${firstName},</p>
-                            <p>Thank you for signing up using Google! Your account has been registered successfully. You are ready to accelerate your downloads at maximum speed!</p>
+                            <p>Thank you for signing up using Google! Your <strong>Free 1-PC Forever</strong> account is active right away — no trial countdown or lockouts.</p>
                             <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #cbd5e1;">
                                 <h4 style="margin: 0 0 10px 0; color: #0f172a;">Account Overview:</h4>
                                 <p style="margin: 5px 0;"><strong>Registered Email:</strong> ${email}</p>
-                                <p style="margin: 5px 0;"><strong>Account Status:</strong> Free Trial Active</p>
-                                <p style="margin: 5px 0;"><strong>Active Device Slots:</strong> 1 Slot Enabled</p>
+                                <p style="margin: 5px 0;"><strong>Current Plan:</strong> Free Forever (1 PC)</p>
+                                <p style="margin: 5px 0;"><strong>Active Device Slots:</strong> 1 PC Slot Included</p>
                             </div>
-                            <p>To upgrade your account to the <strong>Lifetime Premium Plan</strong> (unlimited download splitting and speed), simply log in to your portal and submit a payment claim.</p>
+                            <p>Want to use Saveify on <strong>2 or 3 PCs</strong> with uncapped Pro download speed? Upgrade anytime from your Customer Portal.</p>
                             <div style="text-align: center; margin: 30px 0;">
                                 <a href="https://saveify.pages.dev/portal" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Go to Customer Portal</a>
                             </div>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
-                            <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify SaaS Platform &copy; 2026. All rights reserved.</p>
+                            <p style="font-size: 11px; color: #94a3b8; text-align: center;">Saveify Platform &copy; 2026. All rights reserved.</p>
                         </div>
                     `;
-                    ctx.waitUntil(sendEmail(email, "Welcome to Saveify - Free Trial Active! 🚀", welcomeHtml, env));
+                    ctx.waitUntil(sendEmail(email, "Welcome to Saveify - 1 PC Free Plan Active! 🚀", welcomeHtml, env));
 
                     const token = await signJwt({ userId, email }, JWT_SECRET);
                     return new Response(JSON.stringify({ success: true, token, email }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -1477,19 +1470,31 @@ export default {
                 const parts = claim.pricing_id.split('_');
                 const slotsStr = parts[0]; // e.g. "2pc"
                 const plan_type = parts[1]; // e.g. "monthly"
-                const pc_slots = parseInt(slotsStr.replace("pc", ""), 10) || 1;
+                const pc_slots = parseInt(slotsStr.replace("pc", ""), 10) || 2;
+
+                // Compute expiry for monthly/yearly plans (lifetime has NULL expiry)
+                let expiryIso = null;
+                if (plan_type === 'monthly') {
+                    const d = new Date();
+                    d.setDate(d.getDate() + 30);
+                    expiryIso = d.toISOString();
+                } else if (plan_type === 'yearly') {
+                    const d = new Date();
+                    d.setDate(d.getDate() + 365);
+                    expiryIso = d.toISOString();
+                }
 
                 // Generate premium license key
                 const rawKey = crypto.randomUUID().replace(/-/g, "").toUpperCase();
-                const licenseKey = `APNADL-${rawKey.substring(0, 4)}-${rawKey.substring(4, 8)}-${rawKey.substring(8, 12)}`;
+                const licenseKey = `SAVEIFY-${rawKey.substring(0, 4)}-${rawKey.substring(4, 8)}-${rawKey.substring(8, 12)}`;
 
                 // Update user subscription & update claim status in batch
                 await env.DB.batch([
                     env.DB.prepare(
                         `UPDATE subscriptions 
-                         SET plan_type = ?, pc_slots = ?, status = 'active', trial_end = NULL, license_key = ?, active_devices = '[]' 
+                         SET plan_type = ?, pc_slots = ?, status = 'active', trial_end = ?, license_key = ?, active_devices = '[]' 
                          WHERE user_id = ?`
-                    ).bind(plan_type, pc_slots, licenseKey, claim.user_id),
+                    ).bind(plan_type, pc_slots, expiryIso, licenseKey, claim.user_id),
                     env.DB.prepare(
                         "UPDATE payment_claims SET status = 'approved', notes = ? WHERE id = ?"
                     ).bind(`Approved by Admin. License key: ${licenseKey}`, claimId)

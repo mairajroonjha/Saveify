@@ -441,9 +441,9 @@
                     <div class="settings-card" style="margin-bottom: 0; padding: 20px;">
                         <h3 style="font-size: 15px; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px;"><i class="fa-solid fa-credit-card"></i> License Summary</h3>
                         
-                        <div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 13px;">
+                        <div style="display: flex; justify-content: space-between; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.04); padding: 10px 0;">
                             <span style="color: var(--text-muted);">Plan Type:</span>
-                            <span id="profile-plan-type" style="font-weight: 600; text-transform: uppercase; color: var(--warning-color);">Trial</span>
+                            <span id="profile-plan-type" style="font-weight: 600; text-transform: uppercase; color: var(--success-color);">Free (1 PC)</span>
                         </div>
                         <div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 13px;">
                             <span style="color: var(--text-muted);">Status:</span>
@@ -463,7 +463,7 @@
                         </div>
 
                         <button id="btn-profile-buy" class="btn primary" style="width: 100%; justify-content: center; height: 38px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
-                            <i class="fa-solid fa-cart-shopping"></i> Purchase License
+                            <i class="fa-solid fa-crown"></i> Upgrade to 2+ PCs Pro
                         </button>
                         <button id="btn-profile-activate" class="btn primary" style="width: 100%; justify-content: center; height: 38px; font-weight: 600; display: none; align-items: center; gap: 8px; background: var(--accent-gradient); border: none;">
                             <i class="fa-solid fa-circle-play"></i> Activate Free Trial
@@ -787,33 +787,36 @@
         <div style="background-color: var(--bg-secondary); padding: 35px 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); text-align: center; border: 1px solid var(--border-color); width: 420px; max-width: 90%; color: var(--text-main); position: relative;">
             <button id="paywall-close-btn" style="position: absolute; top: 12px; right: 18px; background: transparent; border: none; color: var(--text-muted); font-size: 24px; cursor: pointer; line-height: 1; outline: none;">&times;</button>
             <i class="fa-solid fa-lock" style="font-size: 44px; color: var(--danger-color); margin-bottom: 20px; filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.3));"></i>
-            <h3 style="margin-bottom: 12px; font-weight: 700; font-size: 20px; color: var(--text-main);">License Required</h3>
-            <p id="paywall-lock-message" style="color: var(--text-muted); font-size: 13px; margin-bottom: 25px; line-height: 1.5;">Your 15-day free trial has ended. Please purchase a license key to unlock unlimited downloading capabilities.</p>
+            <h3 style="margin-bottom: 12px; font-weight: 700; font-size: 20px; color: var(--text-main);">License / Device Notice</h3>
+            <p id="paywall-lock-message" style="color: var(--text-muted); font-size: 13px; margin-bottom: 25px; line-height: 1.5;">Manage your PC slots in the Customer Portal or upgrade to a multi-PC Pro plan.</p>
             
             <div style="display: flex; flex-direction: column; gap: 10px; text-align: left; margin-bottom: 25px; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; border: 1px solid var(--border-color);">
-                <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--accent-color); letter-spacing: 0.5px; margin-bottom: 8px;">Available Licensing Plans</div>
+                <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--accent-color); letter-spacing: 0.5px; margin-bottom: 8px;">Saveify Freemium Plans</div>
                 <div style="display: flex; justify-content: space-between; font-size: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 6px; margin-bottom: 6px;">
-                    <span><i class="fa-solid fa-key" style="color: var(--text-muted); margin-right: 5px;"></i> 1 PC License (Lifetime)</span>
-                    <span style="font-weight: 700; color: var(--success-color);">$24.99</span>
+                    <span><i class="fa-solid fa-laptop" style="color: var(--text-muted); margin-right: 5px;"></i> 1 PC Plan (Forever)</span>
+                    <span style="font-weight: 700; color: var(--success-color);">FREE</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; font-size: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 6px; margin-bottom: 6px;">
-                    <span><i class="fa-solid fa-key" style="color: var(--text-muted); margin-right: 5px;"></i> 2 PCs License (Lifetime)</span>
-                    <span style="font-weight: 700; color: var(--success-color);">$39.99</span>
+                    <span><i class="fa-solid fa-key" style="color: var(--text-muted); margin-right: 5px;"></i> 2 PCs Pro Pack</span>
+                    <span style="font-weight: 700; color: var(--accent-color);">Monthly / Yearly / Lifetime</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; font-size: 12px; padding-bottom: 2px;">
-                    <span><i class="fa-solid fa-key" style="color: var(--text-muted); margin-right: 5px;"></i> 3 PCs License (Lifetime)</span>
-                    <span style="font-weight: 700; color: var(--success-color);">$49.99</span>
+                    <span><i class="fa-solid fa-key" style="color: var(--text-muted); margin-right: 5px;"></i> 3 PCs Pro Pack</span>
+                    <span style="font-weight: 700; color: var(--accent-color);">Monthly / Yearly / Lifetime</span>
                 </div>
             </div>
 
             <div style="display: flex; gap: 10px; width: 100%;">
                 <button id="btn-paywall-buy" class="btn primary" style="flex: 1; padding: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; border-radius: 6px; background: var(--accent-gradient); border: none; color: white;">
-                    <i class="fa-solid fa-cart-shopping"></i> Purchase License
+                    <i class="fa-solid fa-cart-shopping"></i> Open Customer Portal
                 </button>
                 <button id="btn-paywall-logout" class="btn secondary" style="padding: 10px 15px; border-color: var(--border-color); color: var(--text-muted); background: transparent; cursor: pointer; border-radius: 6px; border: 1px solid var(--border-color);">
                     Logout
                 </button>
             </div>
+            <button id="btn-paywall-downgrade" class="btn secondary" style="display: none; width: 100%; margin-top: 10px; padding: 9px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.4); color: var(--success-color); background: rgba(16, 185, 129, 0.08); cursor: pointer; font-size: 12px; font-weight: 600;">
+                <i class="fa-solid fa-rotate-left"></i> Switch Back to 1 PC Free Forever
+            </button>
         </div>
     </div>
 

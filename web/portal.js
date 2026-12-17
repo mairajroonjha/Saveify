@@ -133,27 +133,38 @@ async function loadSubscriptionData(forceRefresh = false) {
             dashboardUserName.innerText = profile.email.split("@")[0];
             userCachedDetails = profile; // Cache profile details
             
-            // Render sidebar stats
-            planTypeBadge.innerText = profile.plan_type.toUpperCase();
-            planTypeBadge.className = `badge ${profile.plan_type === 'trial' ? 'warning' : 'success'}`;
+            // Render sidebar stats (Freemium: 'trial' = Free 1-PC Forever)
+            const isFreePlan = profile.plan_type === 'trial';
+            const effectiveStatus = isFreePlan ? 'active' : profile.status;
+            const effectiveSlots = isFreePlan ? 1 : (profile.pc_slots || 1);
+
+            planTypeBadge.innerText = isFreePlan ? "FREE (1 PC)" : `${profile.plan_type.toUpperCase()} PRO`;
+            planTypeBadge.className = `badge ${isFreePlan ? 'info' : 'success'}`;
             
-            statusBadge.innerText = profile.status.toUpperCase();
-            statusBadge.className = `badge ${profile.status === 'active' ? 'success' : 'danger'}`;
+            statusBadge.innerText = effectiveStatus.toUpperCase();
+            statusBadge.className = `badge ${effectiveStatus === 'active' ? 'success' : 'danger'}`;
             
-            deviceSlotsAllocated.innerText = `${profile.pc_slots} PC(s)`;
+            deviceSlotsAllocated.innerText = `${effectiveSlots} PC(s)`;
             
             // Render license key display
             const licenseKeyDisplay = document.getElementById("license-key-display");
             if (licenseKeyDisplay) {
-                licenseKeyDisplay.innerText = profile.license_key || "N/A (Trial)";
+                licenseKeyDisplay.innerText = profile.license_key || (isFreePlan ? "N/A (1 PC Free)" : "N/A");
             }
             
-            if (profile.plan_type === 'trial' && profile.trial_end) {
+            if (isFreePlan) {
+                expiryDateLabel.innerText = "Free Forever (1 PC)";
+            } else if ((profile.plan_type === 'monthly' || profile.plan_type === 'yearly') && profile.trial_end) {
                 expiryDateLabel.innerText = new Date(profile.trial_end).toLocaleDateString();
-            } else if (profile.plan_type === 'trial') {
-                expiryDateLabel.innerText = "Not Started";
+            } else if (profile.plan_type === 'lifetime') {
+                expiryDateLabel.innerText = "Lifetime Pro (Active)";
             } else {
                 expiryDateLabel.innerText = "Active License";
+            }
+
+            const downgradeWrap = document.getElementById("portal-downgrade-wrap");
+            if (downgradeWrap) {
+                downgradeWrap.style.display = (!isFreePlan && effectiveStatus === 'expired') ? 'block' : 'none';
             }
             
             // Render devices table
@@ -357,6 +368,27 @@ window.showLogin = showLogin;
 window.handleResetRequestSubmit = handleResetRequestSubmit;
 window.handleResetVerifySubmit = handleResetVerifySubmit;
 
+async function switchToFreePlan() {
+    if (!confirm("Switch your account back to the 1 PC Free Forever plan?")) return;
+    try {
+        const response = await fetch(`${BACKEND_URL}/api/portal/downgrade-free`, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${token}` }
+        });
+        const data = await response.json();
+        if (data.success) {
+            if (window.ApiCache) window.ApiCache.invalidate("sub_profile_");
+            if (window.showToast) window.showToast(data.message || "Switched to 1 PC Free plan!", "success");
+            await loadSubscriptionData(true);
+        } else {
+            alert(data.error || "Could not switch plan.");
+        }
+    } catch (e) {
+        alert("Connection error while switching plan.");
+    }
+}
+window.switchToFreePlan = switchToFreePlan;
+
 async function unbindDevice(deviceId) {
     if (!confirm("Are you sure you want to unbind this hardware slot? This will allow you to authorize a new computer in its place.")) return;
     
@@ -483,7 +515,7 @@ function loadUpgradePrices() {
     if (!list) return;
     list.innerHTML = "";
     
-    const filtered = pricingData.filter(p => p.billing_option === term && p.is_enabled !== 0);
+    const filtered = pricingData.filter(p => p.billing_option === term && p.is_enabled !== 0 && p.pc_slots >= 2);
     filtered.sort((a, b) => a.pc_slots - b.pc_slots);
     
     if (filtered.length === 0) {

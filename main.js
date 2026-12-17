@@ -181,10 +181,10 @@ async function verifyLicenseStatus() {
         return data;
     } catch (e) {
         console.error('License verification failed:', e);
-        // Offline mode fallback: safe local limits
+        // Offline mode fallback: safe local limits (1 PC Free tier)
         return { 
             success: true, 
-            status: 'trial', 
+            status: 'free', 
             limits: { maxSegments: 16, maxSpeedBytes: 10485760 } 
         };
     }
@@ -216,9 +216,9 @@ function updateActiveDownloadLimits() {
     
     if (activeCount === 0) return;
     
-    // Check if we have trial limitations
-    const isTrialLimit = licenseStatus && licenseStatus.status === 'trial';
-    const trialSpeedLimit = isTrialLimit ? licenseStatus.limits.maxSpeedBytes : null;
+    // Check if we have Free-tier bandwidth limitations
+    const isTrialLimit = licenseStatus && (licenseStatus.status === 'free' || licenseStatus.status === 'trial');
+    const trialSpeedLimit = isTrialLimit && licenseStatus.limits ? licenseStatus.limits.maxSpeedBytes : null;
     
     if (settings.speedLimitEnabled && settings.maxSpeedLimit > 0) {
         // Convert KB/s to Bytes/s
@@ -1085,11 +1085,20 @@ if (!gotTheLock) {
             } else {
                 if (license) {
                     licenseStatus = {
-                        status: license.status, // 'trial', 'active', 'expired'
+                        status: license.status, // 'free', 'active', 'expired', 'device_limit'
                         limits: license.limits || { maxSegments: 16, maxSpeedBytes: 10485760 }
                     };
                 }
                 createMainWindow();
+                if (license && license.success === false && mainWindow) {
+                    mainWindow.webContents.once('did-finish-load', () => {
+                        broadcast('license-status-locked', {
+                            message: license.message,
+                            status: license.status,
+                            can_downgrade_free: !!license.can_downgrade_free
+                        });
+                    });
+                }
             }
         }
         
@@ -1350,6 +1359,33 @@ ipcMain.handle('activate-free-trial', async () => {
         return data;
     } catch(e) {
         console.error('Failed to activate free trial:', e);
+        return { success: false, error: e.message };
+    }
+});
+
+ipcMain.handle('downgrade-to-free', async () => {
+    if (!settings.authToken) return { success: false, error: 'Not logged in' };
+
+    try {
+        const response = await safeFetch(`${BACKEND_URL}/api/portal/downgrade-free`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${settings.authToken}`
+            }
+        });
+        const data = await response.json().catch(() => ({ success: false, error: `Server error: ${response.status}` }));
+        if (response.ok && data.success) {
+            const verify = await verifyLicenseStatus();
+            if (verify) {
+                licenseStatus = {
+                    status: verify.status,
+                    limits: verify.limits || { maxSegments: 16, maxSpeedBytes: 10485760 }
+                };
+            }
+        }
+        return data;
+    } catch (e) {
+        console.error('Failed to downgrade to free plan:', e);
         return { success: false, error: e.message };
     }
 });
@@ -2197,7 +2233,7 @@ async function startDownload(download, isResume = false) {
         
         broadcast('download-status', { id: download.id, status: 'failed', error: download.statusDetail });
         broadcast('download-list-updated', downloads);
-        broadcast('license-status-locked', { message: license.message, status: license.status });
+        broadcast('license-status-locked', { message: license.message, status: license.status, can_downgrade_free: !!license.can_downgrade_free });
         return;
     }
 
@@ -2258,9 +2294,9 @@ async function startDownload(download, isResume = false) {
         return;
     }
 
-    // Apply connections limit checks based on trial status
+    // Apply connections limit checks based on Free vs Pro status
     let connections = download.numConnections || 8;
-    if (licenseStatus && licenseStatus.status === 'trial') {
+    if (licenseStatus && (licenseStatus.status === 'free' || licenseStatus.status === 'trial') && licenseStatus.limits) {
         connections = Math.min(connections, licenseStatus.limits.maxSegments);
     }
 

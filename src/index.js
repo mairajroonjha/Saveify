@@ -346,40 +346,44 @@ async function init() {
     const paywallLockMessage = document.getElementById('paywall-lock-message');
     const btnPaywallBuy = document.getElementById('btn-paywall-buy');
     const btnPaywallLogout = document.getElementById('btn-paywall-logout');
+    const btnPaywallDowngrade = document.getElementById('btn-paywall-downgrade');
 
     if (window.api && window.api.onLicenseStatusLocked) {
         window.api.onLicenseStatusLocked((data) => {
             if (paywallLockOverlay) {
                 const headerTitle = paywallLockOverlay.querySelector("h3");
                 const lockIcon = paywallLockOverlay.querySelector("i.fa-solid");
-                
-                if (data.status === 'trial_not_started') {
-                    if (headerTitle) headerTitle.innerText = "Free Trial Available";
+                if (btnPaywallDowngrade) {
+                    btnPaywallDowngrade.style.display = data.can_downgrade_free ? 'block' : 'none';
+                }
+
+                if (data.status === 'device_limit') {
+                    if (headerTitle) headerTitle.innerText = "PC Slot Limit Reached";
                     if (lockIcon) {
-                        lockIcon.className = "fa-solid fa-circle-play";
-                        lockIcon.style.color = "var(--accent-color)";
-                        lockIcon.style.filter = "drop-shadow(0 0 10px rgba(59, 130, 246, 0.3))";
+                        lockIcon.className = "fa-solid fa-laptop-code";
+                        lockIcon.style.color = "var(--warning-color)";
+                        lockIcon.style.filter = "drop-shadow(0 0 10px rgba(245, 158, 11, 0.35))";
                     }
                     if (paywallLockMessage) {
-                        paywallLockMessage.innerText = "Welcome! Activate your free trial now to unlock unlimited downloading capabilities.";
+                        paywallLockMessage.innerText = data.message || "Your active PC slot is already bound to another computer. Unbind it in the Customer Portal or upgrade to a 2+ PC Pro Plan.";
                     }
                     if (btnPaywallBuy) {
-                        btnPaywallBuy.innerHTML = `<i class="fa-solid fa-circle-play"></i> Activate Free Trial`;
-                        btnPaywallBuy.dataset.action = "activate";
+                        btnPaywallBuy.innerHTML = `<i class="fa-solid fa-up-right-from-square"></i> Unbind / Upgrade in Portal`;
+                        btnPaywallBuy.dataset.action = "portal";
                     }
                 } else {
-                    if (headerTitle) headerTitle.innerText = "License Required";
+                    if (headerTitle) headerTitle.innerText = data.status === 'blacklisted' ? "Account Suspended" : "Pro Plan Expired";
                     if (lockIcon) {
                         lockIcon.className = "fa-solid fa-lock";
                         lockIcon.style.color = "var(--danger-color)";
                         lockIcon.style.filter = "drop-shadow(0 0 10px rgba(239, 68, 68, 0.3))";
                     }
                     if (paywallLockMessage) {
-                        paywallLockMessage.innerText = data.message || "Your trial period or subscription has expired. Please buy a license key to unlock Saveify.";
+                        paywallLockMessage.innerText = data.message || "Your multi-PC Pro subscription has expired. Renew in the Customer Portal or switch to 1 PC Free.";
                     }
                     if (btnPaywallBuy) {
-                        btnPaywallBuy.innerHTML = `<i class="fa-solid fa-cart-shopping"></i> Purchase License`;
-                        btnPaywallBuy.dataset.action = "buy";
+                        btnPaywallBuy.innerHTML = `<i class="fa-solid fa-cart-shopping"></i> Upgrade / Renew in Portal`;
+                        btnPaywallBuy.dataset.action = "portal";
                     }
                 }
                 paywallLockOverlay.style.display = 'flex';
@@ -389,22 +393,22 @@ async function init() {
 
     if (btnPaywallBuy) {
         btnPaywallBuy.addEventListener('click', async () => {
-            if (btnPaywallBuy.dataset.action === "activate") {
-                btnPaywallBuy.disabled = true;
-                const res = await window.api.activateFreeTrial();
-                btnPaywallBuy.disabled = false;
-                if (res && res.success) {
-                    if (paywallLockOverlay) paywallLockOverlay.style.display = 'none';
-                    alert("Your free trial has been activated successfully!");
-                    // Trigger dynamic profile updates
-                    if (typeof loadProfilePortal === 'function') {
-                        loadProfilePortal();
-                    }
-                } else {
-                    alert(res.error || "Failed to activate free trial.");
-                }
+            window.api.openExternal('https://saveify.pages.dev/portal');
+        });
+    }
+
+    if (btnPaywallDowngrade) {
+        btnPaywallDowngrade.addEventListener('click', async () => {
+            if (!window.api || !window.api.downgradeToFree) return;
+            btnPaywallDowngrade.disabled = true;
+            const res = await window.api.downgradeToFree();
+            btnPaywallDowngrade.disabled = false;
+            if (res && res.success) {
+                if (paywallLockOverlay) paywallLockOverlay.style.display = 'none';
+                alert("Switched to 1 PC Free Forever plan!");
+                if (typeof loadProfilePortal === 'function') loadProfilePortal();
             } else {
-                window.api.openExternal('https://saveify.pages.dev/');
+                alert((res && res.error) || "Could not switch plan right now.");
             }
         });
     }
@@ -2862,20 +2866,24 @@ async function loadProfilePortal() {
                 displayName.innerHTML = `<i class="fa-solid fa-circle-user"></i> ${fullName || 'Customer Profile'}`;
             }
             
-            // Render license details
+            // Render license details (Freemium: 'trial' = Free 1-PC Forever)
+            const isFreePlan = profile.plan_type === 'trial';
+            const effectiveStatus = isFreePlan ? 'active' : profile.status;
+            const effectiveSlots = isFreePlan ? 1 : (profile.pc_slots || 1);
+
             const planType = document.getElementById("profile-plan-type");
             if (planType) {
-                planType.innerText = profile.plan_type.toUpperCase();
-                planType.className = `badge ${profile.plan_type === 'trial' ? 'warning' : 'success'}`;
+                planType.innerText = isFreePlan ? "FREE (1 PC)" : `${profile.plan_type.toUpperCase()} PRO`;
+                planType.className = `badge ${isFreePlan ? 'info' : 'success'}`;
             }
             
             const status = document.getElementById("profile-status");
             if (status) {
-                status.innerText = profile.status.toUpperCase();
-                status.className = `badge ${profile.status === 'active' ? 'success' : 'danger'}`;
+                status.innerText = effectiveStatus.toUpperCase();
+                status.className = `badge ${effectiveStatus === 'active' ? 'success' : 'danger'}`;
                 // Set inline CSS styles override to match badge colors exactly
-                status.style.backgroundColor = profile.status === 'active' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)';
-                status.style.color = profile.status === 'active' ? 'var(--success-color)' : 'var(--danger-color)';
+                status.style.backgroundColor = effectiveStatus === 'active' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)';
+                status.style.color = effectiveStatus === 'active' ? 'var(--success-color)' : 'var(--danger-color)';
             }
             
             let devices = [];
@@ -2883,18 +2891,18 @@ async function loadProfilePortal() {
             
             const slotsCount = document.getElementById("profile-slots-count");
             if (slotsCount) {
-                slotsCount.innerText = `${devices.length} / ${profile.pc_slots} Slots`;
+                slotsCount.innerText = `${devices.length} / ${effectiveSlots} Slots`;
             }
             
             const expiry = document.getElementById("profile-expiry");
             if (expiry) {
-                if ((profile.plan_type === 'trial' || profile.plan_type === 'monthly' || profile.plan_type === 'yearly') && profile.trial_end) {
+                if (isFreePlan) {
+                    expiry.innerText = "Free Forever (1 PC)";
+                } else if ((profile.plan_type === 'monthly' || profile.plan_type === 'yearly') && profile.trial_end) {
                     const expiryDate = new Date(profile.trial_end);
                     expiry.innerText = expiryDate.toLocaleDateString() + ' ' + expiryDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
                 } else if (profile.plan_type === 'lifetime') {
-                    expiry.innerText = "Lifetime Plan (Active)";
-                } else if (profile.plan_type === 'trial' && !profile.trial_end) {
-                    expiry.innerText = "Not Activated (Free Trial Available)";
+                    expiry.innerText = "Lifetime Pro (Active)";
                 } else {
                     expiry.innerText = "Active";
                 }
@@ -2902,13 +2910,8 @@ async function loadProfilePortal() {
 
             const btnBuy = document.getElementById("btn-profile-buy");
             const btnActivate = document.getElementById("btn-profile-activate");
-            if (profile.plan_type === 'trial' && !profile.trial_end) {
-                if (btnBuy) btnBuy.style.display = "none";
-                if (btnActivate) btnActivate.style.display = "flex";
-            } else {
-                if (btnBuy) btnBuy.style.display = "flex";
-                if (btnActivate) btnActivate.style.display = "none";
-            }
+            if (btnBuy) btnBuy.style.display = "flex";
+            if (btnActivate) btnActivate.style.display = "none";
 
             // Fill current local device id
             const localDevice = document.getElementById("profile-current-device");
@@ -2973,7 +2976,7 @@ const btnProfileBuy = document.getElementById("btn-profile-buy");
 if (btnProfileBuy) {
     btnProfileBuy.addEventListener('click', () => {
         if (window.api && window.api.openExternal) {
-            window.api.openExternal('https://saveify.pages.dev/');
+            window.api.openExternal('https://saveify.pages.dev/portal');
         }
     });
 }

@@ -76,7 +76,32 @@ function renderPricing() {
     if (!container) return;
     
     container.innerHTML = "";
-    const filtered = pricingData.filter(p => p.billing_option === activeOption && p.is_enabled !== 0);
+
+    // Always render 1 PC Free Forever starter card first (Freemium tier)
+    const freeCard = document.createElement("div");
+    freeCard.className = "pricing-card-3d";
+    freeCard.innerHTML = `
+        <div class="pricing-badge" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">Free Forever</div>
+        <div>
+            <div class="pricing-header">
+                <h3>1 PC Starter</h3>
+                <p>Free forever for individual use on 1 computer</p>
+            </div>
+            <div class="pricing-price">
+                Rs. 0 <span>/ forever</span>
+            </div>
+            <ul class="pricing-features">
+                <li><i class="fa-solid fa-check"></i> 1 Active PC Slot Included</li>
+                <li><i class="fa-solid fa-check"></i> Up to 16 parallel connections</li>
+                <li><i class="fa-solid fa-check"></i> YouTube, playlists &amp; universal capture</li>
+                <li><i class="fa-solid fa-check"></i> No time limit or credit card required</li>
+            </ul>
+        </div>
+        <button class="pricing-btn-3d" onclick="window.location.href='portal.html'">Start Free (1 PC)</button>
+    `;
+    container.appendChild(freeCard);
+
+    const filtered = pricingData.filter(p => p.billing_option === activeOption && p.is_enabled !== 0 && p.pc_slots >= 2);
     
     // Sort by device slots
     filtered.sort((a,b) => a.pc_slots - b.pc_slots);
