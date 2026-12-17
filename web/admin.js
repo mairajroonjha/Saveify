@@ -19,6 +19,8 @@ let adminKey = localStorage.getItem("admin_key");
 let usersCached = [];
 let pricingCached = [];
 let adminPriceFilter = 'monthly';
+let signupChartInstance = null;
+let planChartInstance = null;
 
 async function init() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -74,12 +76,14 @@ async function init() {
 }
 
 function showAuth() {
+    document.body.classList.remove("dashboard-active");
     authSection.style.display = "block";
     dashboardSection.style.display = "none";
     adminDisplay.style.display = "none";
 }
 
 async function showDashboard() {
+    document.body.classList.add("dashboard-active");
     authSection.style.display = "none";
     dashboardSection.style.display = "block";
     adminDisplay.style.display = "block";
@@ -87,7 +91,33 @@ async function showDashboard() {
     await Promise.all([loadUsers(), loadPricing()]);
     calculateStats();
     switchAdminTab('users');
+    // Preload pending counts for KPI card and sidebar badges
+    loadAdminClaims();
+    loadSupportMessages();
 }
+
+async function refreshDashboardData(btn) {
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Refreshing...`;
+    }
+    try {
+        await Promise.all([loadUsers(true), loadPricing(), loadAdminClaims(true), loadSupportMessages()]);
+        calculateStats();
+        const activeBtn = document.querySelector(".sidebar-btn.active");
+        const activeId = activeBtn ? activeBtn.id.replace("admin-tab-", "") : "users";
+        if (activeId === "users") loadAnalyticsCharts();
+        else if (activeId === "activities") loadActivities();
+        else if (activeId === "releases") loadReleases();
+        else if (activeId === "settings") loadAdminSystemSettings();
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-rotate"></i> Refresh`;
+        }
+    }
+}
+window.refreshDashboardData = refreshDashboardData;
 
 async function loadUsers(forceRefresh = false) {
     const tableBody = document.getElementById("users-table-body");
@@ -153,10 +183,21 @@ async function loadPricing() {
 }
 
 function calculateStats() {
-    statTotalUsers.innerText = usersCached.length;
+    const totalUsers = usersCached.length;
+    statTotalUsers.innerText = totalUsers;
     
     const paid = usersCached.filter(u => u.plan_type !== 'trial').length;
     statPaidUsers.innerText = paid;
+
+    const activeUsersCount = usersCached.filter(u => u.status === 'active').length;
+    const usersSubEl = document.getElementById("stat-users-sub");
+    if (usersSubEl) usersSubEl.innerText = `${activeUsersCount} active accounts`;
+
+    const convEl = document.getElementById("stat-conversion-rate");
+    if (convEl) {
+        const pct = totalUsers > 0 ? Math.round((paid / totalUsers) * 100) : 0;
+        convEl.innerText = `${pct}% paid conversion`;
+    }
     
     let totalSlots = 0;
     let boundSlots = 0;
@@ -170,6 +211,11 @@ function calculateStats() {
     });
     
     statActiveSlots.innerText = `${boundSlots} / ${totalSlots}`;
+    const slotsSubEl = document.getElementById("stat-slots-sub");
+    if (slotsSubEl) {
+        const utilPct = totalSlots > 0 ? Math.round((boundSlots / totalSlots) * 100) : 0;
+        slotsSubEl.innerText = `${utilPct}% slot utilization`;
+    }
 }
 
 function renderUsers(usersList = usersCached) {
@@ -359,6 +405,28 @@ function switchAdminTab(tabName) {
     const mobileSelect = document.getElementById("admin-mobile-tabs");
     if (mobileSelect) {
         mobileSelect.value = tabName;
+    }
+
+    // Close mobile sidebar drawer on selection
+    if (typeof toggleAdminSidebar === "function") {
+        toggleAdminSidebar(false);
+    }
+
+    const sectionMeta = {
+        users: ["Dashboard Overview", "Monitor user registrations, paid licenses, hardware bindings, and analytics."],
+        claims: ["Payment Claims Audit", "Review incoming bank transfer and wallet receipts before activating licenses."],
+        support: ["Support Center Inbox", "Manage customer inquiries and mark resolved tickets."],
+        pricing: ["Pricing Schemes", "Configure monthly, yearly, and lifetime package prices and promo discounts."],
+        releases: ["Software Releases", "Publish new Saveify desktop builds, changelogs, and update flags."],
+        roles: ["Admin Roles", "Manage master and delegated staff administrator permissions."],
+        activities: ["Activity Audit Logs", "Inspect chronological records of administrative changes and approvals."],
+        settings: ["System Settings", "Configure default trial length, alert emails, passwords, and custom domains."]
+    };
+    const topTitleEl = document.getElementById("dashboard-section-title");
+    const topSubEl = document.getElementById("dashboard-section-subtitle");
+    if (sectionMeta[tabName]) {
+        if (topTitleEl) topTitleEl.innerText = sectionMeta[tabName][0];
+        if (topSubEl) topSubEl.innerText = sectionMeta[tabName][1];
     }
     
     // Reset active states
@@ -1022,6 +1090,14 @@ async function loadAdminClaims(forceRefresh = false) {
 
         if (data && data.success) {
             claimsCached = data.claims;
+            const pendingCount = claimsCached.filter(c => c.status === 'pending').length;
+            const kpiPendingEl = document.getElementById("stat-pending-claims");
+            if (kpiPendingEl) kpiPendingEl.innerText = pendingCount;
+            const navBadgeEl = document.getElementById("badge-pending-claims");
+            if (navBadgeEl) {
+                navBadgeEl.innerText = pendingCount;
+                navBadgeEl.style.display = pendingCount > 0 ? "inline-block" : "none";
+            }
             renderAdminClaimsTable();
         }
     } catch(e) {
@@ -1257,6 +1333,12 @@ async function loadSupportMessages() {
         });
         const data = await response.json();
         if (data.success) {
+            const pendingSupport = (data.messages || []).filter(m => m.status !== 'resolved').length;
+            const supportBadgeEl = document.getElementById("badge-pending-support");
+            if (supportBadgeEl) {
+                supportBadgeEl.innerText = pendingSupport;
+                supportBadgeEl.style.display = pendingSupport > 0 ? "inline-block" : "none";
+            }
             renderSupportMessages(data.messages);
         } else {
             tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--danger-color);">Error: ${data.error}</td></tr>`;
@@ -1445,6 +1527,10 @@ async function loadAnalyticsCharts() {
         const data = await response.json();
         if (!data.success) return;
 
+        const isLightMode = document.documentElement.classList.contains("light-mode");
+        const tickColor = isLightMode ? "rgba(15, 23, 42, 0.65)" : "rgba(255, 255, 255, 0.55)";
+        const gridColor = isLightMode ? "rgba(15, 23, 42, 0.07)" : "rgba(255, 255, 255, 0.06)";
+
         // 1. Render User Signups Chart
         const signupLabels = (data.signups || []).map(item => item.date);
         const signupCounts = (data.signups || []).map(item => item.count);
@@ -1459,12 +1545,13 @@ async function loadAnalyticsCharts() {
                 datasets: [{
                     label: "Signups",
                     data: signupCounts.length ? signupCounts : [0],
-                    borderColor: "#3b82f6",
-                    backgroundColor: "rgba(59, 130, 246, 0.15)",
-                    borderWidth: 2,
+                    borderColor: "#00d2e8",
+                    backgroundColor: "rgba(0, 210, 232, 0.14)",
+                    borderWidth: 2.5,
                     fill: true,
                     tension: 0.4,
-                    pointBackgroundColor: "#3b82f6"
+                    pointBackgroundColor: "#00d2e8",
+                    pointRadius: 3
                 }]
             },
             options: {
@@ -1475,12 +1562,12 @@ async function loadAnalyticsCharts() {
                 },
                 scales: {
                     x: {
-                        grid: { color: "rgba(255, 255, 255, 0.05)" },
-                        ticks: { color: "rgba(255, 255, 255, 0.5)", font: { size: 10 } }
+                        grid: { color: gridColor },
+                        ticks: { color: tickColor, font: { size: 10 } }
                     },
                     y: {
-                        grid: { color: "rgba(255, 255, 255, 0.05)" },
-                        ticks: { color: "rgba(255, 255, 255, 0.5)", font: { size: 10 } },
+                        grid: { color: gridColor },
+                        ticks: { color: tickColor, font: { size: 10 }, precision: 0 },
                         beginAtZero: true
                     }
                 }
@@ -1495,9 +1582,9 @@ async function loadAnalyticsCharts() {
             "TRIAL": "#64748b",
             "MONTHLY": "#3b82f6",
             "YEARLY": "#10b981",
-            "LIFETIME": "#8b5cf6"
+            "LIFETIME": "#00d2e8"
         };
-        const planColors = (data.plans || []).map(item => colorPalette[item.plan_type.toUpperCase()] || "#475569");
+        const planColors = (data.plans || []).map(item => colorPalette[item.plan_type.toUpperCase()] || "#8b5cf6");
 
         const ctxPlans = document.getElementById("plansChart").getContext("2d");
         if (planChartInstance) planChartInstance.destroy();
@@ -1508,18 +1595,19 @@ async function loadAnalyticsCharts() {
                 labels: planTypes.length ? planTypes : ["No Subscriptions"],
                 datasets: [{
                     data: planCounts.length ? planCounts : [1],
-                    backgroundColor: planColors.length ? planColors : ["rgba(255,255,255,0.05)"],
-                    borderWidth: 1,
-                    borderColor: "rgba(0,0,0,0.15)"
+                    backgroundColor: planColors.length ? planColors : ["rgba(148,163,184,0.2)"],
+                    borderWidth: 2,
+                    borderColor: isLightMode ? "#ffffff" : "#111827"
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                cutout: "66%",
                 plugins: {
                     legend: {
                         position: "right",
-                        labels: { color: "rgba(255, 255, 255, 0.75)", font: { size: 10 } }
+                        labels: { color: tickColor, font: { size: 11, weight: '600' }, padding: 14, usePointStyle: true }
                     }
                 }
             }
