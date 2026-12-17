@@ -93,7 +93,7 @@ let licenseStatus = {
     }
 };
 
-const BACKEND_URL = "https://apna-downloader-backend.mirajroonjha.workers.dev"; // Cloudflare Workers subdomain
+const BACKEND_URL = "https://saveify-backend.mirajroonjha.workers.dev"; // Cloudflare Workers subdomain
 
 async function safeFetch(targetUrl, options = {}, retries = 2) {
     const fallbackIps = ['104.21.60.77', '172.67.180.120', '104.16.249.249', '104.18.2.161'];

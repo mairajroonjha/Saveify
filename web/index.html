@@ -677,7 +677,7 @@
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Submitting...`;
             
             try {
-                const res = await fetch("https://apna-downloader-backend.mirajroonjha.workers.dev/api/support", {
+                const res = await fetch("https://saveify-backend.mirajroonjha.workers.dev/api/support", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ name, email, subject, message })

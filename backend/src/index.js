@@ -1233,7 +1233,7 @@ export default {
                         code: code,
                         client_id: client_id,
                         client_secret: client_secret,
-                        redirect_uri: "https://apna-downloader-backend.mirajroonjha.workers.dev/api/auth/google/callback",
+                        redirect_uri: "https://saveify-backend.mirajroonjha.workers.dev/api/auth/google/callback",
                         grant_type: "authorization_code"
                     })
                 });
@@ -1305,7 +1305,7 @@ export default {
                 if (!user) {
                     const redirectUrl = state 
                         ? buildRedirectUrl(state, { error: "This Google account is not registered. Please register first inside the Saveify app." })
-                        : `https://apna-downloader-backend.mirajroonjha.workers.dev?error=NotRegistered`;
+                        : `https://saveify-backend.mirajroonjha.workers.dev?error=NotRegistered`;
                     return new Response(null, {
                         status: 302,
                         headers: {
@@ -1324,7 +1324,7 @@ export default {
                 // Redirect user back to portal.html with token details
                 const redirectUrl = state 
                     ? buildRedirectUrl(state, { token: sessionToken, email })
-                    : `https://apna-downloader-backend.mirajroonjha.workers.dev?token=${sessionToken}&email=${email}`;
+                    : `https://saveify-backend.mirajroonjha.workers.dev?token=${sessionToken}&email=${email}`;
                 
                 return new Response(null, {
                     status: 302,

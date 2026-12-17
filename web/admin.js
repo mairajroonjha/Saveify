@@ -1,4 +1,4 @@
-const BACKEND_URL = "https://apna-downloader-backend.mirajroonjha.workers.dev";
+const BACKEND_URL = "https://saveify-backend.mirajroonjha.workers.dev";
 
 const authSection = document.getElementById("auth-section");
 const dashboardSection = document.getElementById("dashboard-section");
@@ -793,7 +793,7 @@ function handleLogout() {
 function loginWithGoogle() {
     const clientId = "732595466975-kvoo3oio590k54bse7jhhu5pmctp7u1g.apps.googleusercontent.com";
     const state = encodeURIComponent(window.location.href.split('?')[0]);
-    const redirectUri = encodeURIComponent("https://apna-downloader-backend.mirajroonjha.workers.dev/api/auth/google/callback");
+    const redirectUri = encodeURIComponent("https://saveify-backend.mirajroonjha.workers.dev/api/auth/google/callback");
     
     const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?` + 
         `client_id=${clientId}` +

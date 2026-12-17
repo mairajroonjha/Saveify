@@ -1,4 +1,4 @@
-const BACKEND_URL = "https://apna-downloader-backend.mirajroonjha.workers.dev";
+const BACKEND_URL = "https://saveify-backend.mirajroonjha.workers.dev";
 
 let activeOption = 'monthly';
 let pricingData = [];

@@ -1,7 +1,7 @@
 {
-  "name": "apna-downloader-backend",
+  "name": "saveify-backend",
   "version": "1.0.0",
-  "description": "Serverless Cloudflare Worker backend for Apna Downloader SaaS",
+  "description": "Serverless Cloudflare Worker backend for Saveify SaaS",
   "main": "src/index.js",
   "devDependencies": {
     "wrangler": "^3.57.0"

@@ -1,6 +1,6 @@
 // Authentication renderer handler for Electron client login/signup
 
-const BACKEND_URL = "https://apna-downloader-backend.mirajroonjha.workers.dev"; // Change this to your deployed Cloudflare Worker subdomain in production
+const BACKEND_URL = "https://saveify-backend.mirajroonjha.workers.dev"; // Change this to your deployed Cloudflare Worker subdomain in production
 
 let mode = "login"; // 'login' or 'register'
 
