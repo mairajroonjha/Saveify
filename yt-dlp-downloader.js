@@ -594,10 +594,19 @@ class YtDlpDownloader extends EventEmitter {
                 '--newline',
                 '--no-playlist',
                 '--ignore-errors',
-                '--no-check-certificates',
-                '--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                '--extractor-args', 'youtube:player_client=android,web'
+                '--no-check-certificates'
             );
+
+            // Only attach --js-runtimes node if node binary exists on PATH (prevents missing-runtime warnings)
+            try {
+                const { execFileSync } = require('child_process');
+                execFileSync(process.platform === 'win32' ? 'where' : 'which', ['node'], { stdio: 'ignore', timeout: 1500 });
+                args.push('--js-runtimes', 'node');
+            } catch (_) {}
+
+            if (!this.url.includes('youtube.com') && !this.url.includes('youtu.be')) {
+                args.push('--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+            }
 
             if (this.referer) {
                 args.push('--referer', this.referer);
@@ -622,6 +631,7 @@ class YtDlpDownloader extends EventEmitter {
 
             console.log('Spawning yt-dlp:', this.binPath, args.join(' '));
             this.childProcess = spawn(this.binPath, args, { env: spawnEnv });
+            let lastStderrError = '';
 
             this.childProcess.stdout.on('data', (data) => {
                 const line = data.toString().trim();
@@ -629,7 +639,12 @@ class YtDlpDownloader extends EventEmitter {
             });
 
             this.childProcess.stderr.on('data', (data) => {
-                console.warn('[yt-dlp stderr]:', data.toString());
+                const text = data.toString();
+                console.warn('[yt-dlp stderr]:', text);
+                const errLines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('ERROR:'));
+                if (errLines.length > 0) {
+                    lastStderrError = errLines[errLines.length - 1].replace(/^ERROR:\s*/, '');
+                }
             });
 
             this.childProcess.on('close', (code) => {
@@ -694,7 +709,8 @@ class YtDlpDownloader extends EventEmitter {
                 } else {
                     this.status = 'failed';
                     this.emit('status', this.status);
-                    this.emit('error', new Error(`yt-dlp exited with code ${code}`));
+                    const detail = lastStderrError ? `: ${lastStderrError}` : '';
+                    this.emit('error', new Error(`yt-dlp exited with code ${code}${detail}`));
                 }
             });
 

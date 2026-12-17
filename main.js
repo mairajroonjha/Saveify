@@ -37,47 +37,42 @@ let hasShownMinimizeNotification = false;
 function getPermanentMachineId() {
     const crypto = require('crypto');
     const os = require('os');
-    
+    const { execFileSync } = require('child_process');
+
     let rawParts = [];
     rawParts.push(process.platform || os.platform());
     rawParts.push(process.arch || os.arch());
-    rawParts.push(os.hostname() || process.env.COMPUTERNAME || '');
-    try {
-        if (os.userInfo && os.userInfo().username) {
-            rawParts.push(os.userInfo().username);
-        } else if (process.env.USERNAME) {
-            rawParts.push(process.env.USERNAME);
-        }
-    } catch (e) {}
-    rawParts.push(os.homedir() || '');
-    try {
-        const cpus = os.cpus();
-        if (cpus && cpus.length) {
-            rawParts.push(cpus[0].model || '');
-            rawParts.push(cpus.length.toString());
-        }
-    } catch (e) {}
-    if (process.env.PROCESSOR_IDENTIFIER) {
-        rawParts.push(process.env.PROCESSOR_IDENTIFIER);
+
+    // Prefer permanent OS MachineGuid on Windows so VPN/Wi-Fi/Hotspot MAC changes never trigger false 2nd-PC lockouts
+    let machineGuid = '';
+    if (process.platform === 'win32') {
+        try {
+            const out = execFileSync('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], {
+                encoding: 'utf8',
+                timeout: 2000,
+                windowsHide: true
+            });
+            const m = out.match(/MachineGuid\s+REG_\w+\s+([A-Za-z0-9-]+)/);
+            if (m && m[1]) machineGuid = m[1].trim();
+        } catch (e) {}
     }
-    try {
-        const netInterfaces = os.networkInterfaces();
-        let macs = [];
-        for (const key of Object.keys(netInterfaces)) {
-            for (const net of netInterfaces[key]) {
-                if (!net.internal && net.mac && net.mac !== '00:00:00:00:00:00') {
-                    macs.push(net.mac);
-                }
+
+    if (machineGuid) {
+        rawParts.push(machineGuid);
+    } else {
+        rawParts.push(os.hostname() || process.env.COMPUTERNAME || '');
+        rawParts.push(os.homedir() || '');
+        try {
+            const cpus = os.cpus();
+            if (cpus && cpus.length) {
+                rawParts.push(cpus[0].model || '');
+                rawParts.push(cpus.length.toString());
             }
-        }
-        macs.sort();
-        if (macs.length) {
-            rawParts.push(macs.join(','));
-        }
-    } catch (e) {}
+        } catch (e) {}
+    }
 
     const combinedRaw = rawParts.join('|');
-    const hash = crypto.createHash('sha256').update(`apna_hwid_v3_${combinedRaw}`).digest('hex');
+    const hash = crypto.createHash('sha256').update(`saveify_hwid_v4_${combinedRaw}`).digest('hex');
     return `${hash.substring(0, 8)}-${hash.substring(8, 12)}-${hash.substring(12, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}`;
 }
 
