@@ -57,6 +57,15 @@ function formatTimeRemaining(seconds) {
 
 // Initialize
 async function init() {
+    try {
+        if (window.api && window.api.getSettings) {
+            const s = await window.api.getSettings();
+            if (s && s.theme === 'light') {
+                document.body.classList.add('theme-light');
+            }
+        }
+    } catch (_) {}
+
     let list = [];
     try {
         list = await window.api.getDownloads();

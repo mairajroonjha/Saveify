@@ -12,7 +12,10 @@
     <div class="progress-dialog">
         <!-- Title & Status Header -->
         <div class="header">
-            <h1 id="file-title">File Name</h1>
+            <div style="display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 72%;">
+                <img src="icon.png" alt="Saveify" style="width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0;">
+                <h1 id="file-title" style="max-width: 100%;">File Name</h1>
+            </div>
             <span id="status-text" class="status-badge downloading">STATUS: DOWNLOADING</span>
         </div>
 
@@ -38,8 +41,8 @@
             <div class="circle-container">
                 <div class="circle-progress-wrapper">
                     <svg class="circle-progress-svg" width="90" height="90" viewBox="0 0 100 100">
-                        <circle class="circle-bg" cx="50" cy="50" r="42" stroke="#e2e8f0" stroke-width="7" fill="none" />
-                        <circle class="circle-fill" id="overall-circle-fill" cx="50" cy="50" r="42" stroke="#2563eb" stroke-width="7" fill="none" 
+                        <circle class="circle-bg" cx="50" cy="50" r="42" stroke="rgba(255,255,255,0.08)" stroke-width="7" fill="none" />
+                        <circle class="circle-fill" id="overall-circle-fill" cx="50" cy="50" r="42" stroke="#00d2e8" stroke-width="7" fill="none" 
                                 stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="263.89" transform="rotate(-90 50 50)" />
                     </svg>
                     <div class="circle-percentage" id="overall-percentage">0%</div>
@@ -100,9 +103,9 @@
 
         <!-- Footer Actions Buttons -->
         <div class="footer-actions">
-            <div class="control-group" style="display: flex; gap: 4px;">
+            <div class="control-group" style="display: flex; gap: 6px;">
                 <button id="btn-action-pause" class="btn primary-gradient"><i class="fa-solid fa-pause"></i> CONTROL</button>
-                <button class="btn icon-btn-next" style="padding: 8px 12px; border-radius: 20px; background-color: #e2e8f0; color: #475569;"><i class="fa-solid fa-forward-step"></i></button>
+                <button class="btn icon-btn-next" style="padding: 8px 12px; border-radius: 20px;"><i class="fa-solid fa-forward-step"></i></button>
             </div>
             <button id="btn-show-visualizers" class="btn secondary-btn" style="display: none;"><i class="fa-solid fa-eye"></i> SHOW SECTIONS</button>
             <button id="btn-action-cancel" class="btn secondary-btn"><i class="fa-solid fa-xmark"></i> CANCEL</button>

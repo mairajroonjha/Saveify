@@ -23,6 +23,11 @@
     <div class="app-container">
         <!-- Top Toolbar -->
         <header class="toolbar">
+            <div class="toolbar-brand" title="Saveify — 1-PC Free Edition">
+                <img src="icon.png" alt="Saveify" class="toolbar-brand-icon">
+                <span class="toolbar-brand-text">Save<span style="color: #00d2e8;">ify</span></span>
+                <span class="toolbar-brand-pill">FREE</span>
+            </div>
 
             <div class="actions">
                 <button id="btn-add-url" class="btn primary" title="Add New Download URL">
@@ -55,10 +60,15 @@
                 </button>
             </div>
             
-            <!-- Top Right Profile Indicator -->
-            <div id="top-profile-widget" class="profile-widget" style="display: flex; align-items: center; justify-content: center; cursor: pointer; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border-color); background: rgba(0,0,0,0.15); transition: background 0.2s, border-color 0.2s; margin-left: auto;" title="View Profile">
-                <i class="fa-solid fa-circle-user" style="font-size: 20px; color: var(--accent-color);"></i>
-                <span id="top-profile-email" style="display: none;">user@example.com</span>
+            <!-- Top Right Quick Theme & Profile Indicator -->
+            <div class="toolbar-right">
+                <button id="btn-quick-theme" class="theme-quick-btn" title="Toggle Dark / Light Theme">
+                    <i class="fa-solid fa-circle-half-stroke"></i>
+                </button>
+                <div id="top-profile-widget" class="profile-widget" title="View Account & 1-PC Device Slot">
+                    <i class="fa-solid fa-circle-user" style="font-size: 18px; color: #00d2e8;"></i>
+                    <span id="top-profile-email" class="profile-widget-email">Account</span>
+                </div>
             </div>
         </header>
 
@@ -125,11 +135,35 @@
                     </div>
                 </div>
 
-
+                <div class="sidebar-footer-links">
+                    <button type="button" id="nav-open-portal" class="sidebar-action-link" title="Manage 1-PC Slot in Customer Portal">
+                        <i class="fa-solid fa-laptop-code" style="color: #00d2e8;"></i>
+                        <span>Customer Portal</span>
+                    </button>
+                    <button type="button" id="nav-open-sponsor" class="sidebar-action-link sponsor" title="Support Saveify Development">
+                        <i class="fa-solid fa-heart"></i>
+                        <span>Sponsor Saveify</span>
+                    </button>
+                </div>
             </aside>
 
             <!-- Table Panel -->
             <main class="table-container">
+                <div id="downloads-top-bar" class="downloads-top-bar">
+                    <div class="top-bar-input-wrap search-wrap">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="search-downloads-input" placeholder="Search downloads...">
+                        <button type="button" id="btn-clear-search" class="btn-clear-search" title="Clear search">&times;</button>
+                    </div>
+                    <div class="top-bar-input-wrap quick-grab-wrap">
+                        <i class="fa-solid fa-link" style="color: #00d2e8;"></i>
+                        <input type="text" id="quick-url-input" placeholder="Paste any YouTube, Facebook, Instagram, or direct link & press Enter...">
+                    </div>
+                    <button type="button" id="btn-quick-grab" class="btn-quick-grab">
+                        <i class="fa-solid fa-bolt"></i> Grab Link
+                    </button>
+                </div>
+
                 <table class="download-table">
                     <thead>
                         <tr>
@@ -147,9 +181,12 @@
                     <tbody id="download-list-body">
                         <!-- Items dynamically injected here -->
                         <tr class="empty-state-row">
-                            <td colspan="8" class="empty-state">
-                                <i class="fa-solid fa-folder-open empty-icon"></i>
-                                <p>No downloads found. Click "Add URL" to begin.</p>
+                            <td colspan="9" class="empty-state">
+                                <div class="empty-state-card">
+                                    <i class="fa-solid fa-cloud-arrow-down empty-icon" style="color: #00d2e8;"></i>
+                                    <h4 style="font-size: 14px; font-weight: 700; color: var(--text-main);">Ready to Save Anything</h4>
+                                    <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">Paste any link in the Quick Grab bar above or click <strong>Add URL</strong> to download at full 32-segment speed.</p>
+                                </div>
                             </td>
                         </tr>
                     </tbody>

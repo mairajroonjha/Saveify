@@ -16,7 +16,9 @@
             --border-color: rgba(255, 255, 255, 0.1);
             --text-main: #f3f4f6;
             --text-muted: #9ca3af;
-            --accent-color: #3b82f6;
+            --accent-color: #0ea5e9;
+            --accent-cyan: #00d2e8;
+            --accent-gradient: linear-gradient(135deg, #2563eb 0%, #00d2e8 100%);
             --input-bg: rgba(0, 0, 0, 0.3);
             --footer-bg: #0b0f19;
             --card-bg: rgba(255, 255, 255, 0.03);
@@ -168,19 +170,20 @@
         }
 
         .file-type-icon-wrapper {
-            width: 54px;
-            height: 54px;
-            border-radius: 10px;
-            background: rgba(59, 130, 246, 0.1);
+            width: 58px;
+            height: 58px;
+            border-radius: 14px;
+            background: rgba(0, 210, 232, 0.1);
             display: flex;
             align-items: center;
             justify-content: center;
-            border: 1px solid rgba(59, 130, 246, 0.25);
+            border: 1px solid rgba(0, 210, 232, 0.28);
+            box-shadow: 0 4px 18px rgba(0, 210, 232, 0.14);
         }
 
         .file-type-icon-wrapper i {
             font-size: 26px;
-            color: var(--accent-color) !important;
+            color: var(--accent-cyan, var(--accent-color)) !important;
         }
 
         .file-size-label {
@@ -210,18 +213,20 @@
 
         .btn-action-primary {
             padding: 8px 18px;
-            background: #3b82f6 !important;
+            background: var(--accent-gradient, linear-gradient(135deg, #2563eb 0%, #00d2e8 100%)) !important;
             color: #ffffff !important;
             border: none !important;
-            border-radius: 6px !important;
+            border-radius: 8px !important;
             font-size: 12px !important;
             font-weight: 600 !important;
             cursor: pointer !important;
-            transition: background-color 0.15s ease;
+            box-shadow: 0 4px 14px rgba(0, 210, 232, 0.28);
+            transition: filter 0.15s ease, transform 0.15s ease;
         }
 
         .btn-action-primary:hover:not(:disabled) {
-            background: #2563eb !important;
+            filter: brightness(1.08);
+            transform: translateY(-1px);
         }
 
         .btn-action-primary:disabled {
@@ -265,7 +270,8 @@
 <body class="theme-dark">
     <div class="info-container">
         <div class="modal-header">
-            <h2><i class="fa-solid fa-file-arrow-down"></i> Download File Info</h2>
+            <h2><img src="icon.png" alt="Saveify" style="width: 20px; height: 20px; border-radius: 5px; object-fit: cover;"> Download File Info</h2>
+            <span style="font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(0, 210, 232, 0.12); color: #00d2e8; border: 1px solid rgba(0, 210, 232, 0.28);">Saveify</span>
         </div>
         
             <!-- Universal Media Category Tabs -->

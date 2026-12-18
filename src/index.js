@@ -5,6 +5,7 @@ let downloads = [];
 let selectedDownloadId = null;
 let currentFilter = 'all';
 let currentCategoryFilter = null;
+let searchQuery = '';
 let isManualFolder = false;
 let grabbedQuality = null;
 let grabbedReferer = null;
@@ -276,13 +277,15 @@ async function init() {
         const item = downloads.find(d => d.id === data.id);
         if (item) {
             item.status = data.status;
+            if (data.error) item.statusDetail = data.error;
         }
 
         const row = document.querySelector(`tr[data-id="${data.id}"]`);
         if (row) {
             const statusCol = row.querySelector('.col-status');
             if (statusCol) {
-                statusCol.innerHTML = `<span class="status-badge ${data.status}">${data.status}</span>`;
+                const detail = data.error || (item && item.statusDetail) || data.status;
+                statusCol.innerHTML = `<span class="status-badge ${data.status}" title="${escapeHtmlAttr(detail)}">${escapeHtmlAttr(detail)}</span>`;
             }
             if (selectedDownloadId === data.id) {
                 updateToolbarState();
@@ -542,15 +545,31 @@ function handleGrabbedUrl(data) {
     }
 }
 
+function escapeHtmlAttr(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function getSourceHostLabel(urlStr) {
+    if (!urlStr) return '';
+    try {
+        return new URL(urlStr).hostname.replace(/^www\./i, '');
+    } catch (_) {
+        return '';
+    }
+}
+
 // Render Table Items
 function renderDownloads() {
+    const q = (searchQuery || '').trim().toLowerCase();
     const filtered = downloads.filter(d => {
         if (currentFilter) {
-            if (currentFilter === 'all') return true;
-            return d.status === currentFilter;
+            if (currentFilter !== 'all' && d.status !== currentFilter) return false;
+        } else if (currentCategoryFilter) {
+            if (d.category !== currentCategoryFilter) return false;
         }
-        if (currentCategoryFilter) {
-            return d.category === currentCategoryFilter;
+        if (q) {
+            const hay = `${d.filename || ''} ${d.url || ''} ${d.category || ''} ${d.status || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
         }
         return true;
     });
@@ -597,8 +616,11 @@ function renderDownloads() {
         downloadListBody.innerHTML = `
             <tr class="empty-state-row">
                 <td colspan="9" class="empty-state">
-                    <i class="fa-solid fa-folder-open empty-icon"></i>
-                    <p>No downloads in this category.</p>
+                    <div class="empty-state-card">
+                        <i class="fa-solid fa-cloud-arrow-down empty-icon" style="color: #00d2e8;"></i>
+                        <h4 style="font-size: 14px; font-weight: 700; color: var(--text-main);">${q ? 'No matching downloads' : 'Ready to Save Anything'}</h4>
+                        <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">${q ? 'Try a different search keyword or clear the search box.' : 'Paste any link in the Quick Grab bar above or click <strong>Add URL</strong> to download.'}</p>
+                    </div>
                 </td>
             </tr>
         `;
@@ -618,14 +640,21 @@ function renderDownloads() {
 
         const percentage = d.totalSize ? (d.downloaded / d.totalSize) * 100 : 0;
         const isChecked = checkedDownloadIds.has(d.id) ? 'checked' : '';
+        const sourceHost = getSourceHostLabel(d.url);
+        const statusText = d.statusDetail || d.status || 'idle';
 
         tr.innerHTML = `
             <td style="text-align: center; vertical-align: middle; padding: 10px 5px;" class="checkbox-cell">
                 <input type="checkbox" class="download-row-checkbox" data-id="${d.id}" ${isChecked} style="accent-color: var(--accent-color); cursor: pointer;">
             </td>
-            <td class="col-name" title="${d.savePath}">
-                ${getThumbnailHTML(d)}
-                <span style="margin-left: 8px; font-weight: 500;">${d.filename}</span>
+            <td class="col-name" title="${escapeHtmlAttr(d.savePath || d.filename)}">
+                <div class="col-name-cell">
+                    ${getThumbnailHTML(d)}
+                    <div class="col-name-meta">
+                        <span class="col-file-title">${escapeHtmlAttr(d.filename)}</span>
+                        ${sourceHost ? `<span class="col-file-source">${escapeHtmlAttr(sourceHost)}</span>` : ''}
+                    </div>
+                </div>
             </td>
             <td class="col-size">${d.totalSize ? formatBytes(d.totalSize) : 'Unknown'}</td>
             <td>
@@ -640,10 +669,10 @@ function renderDownloads() {
                 </div>
             </td>
             <td class="col-status">
-                <span class="status-badge ${d.status}">${d.statusDetail || d.status}</span>
+                <span class="status-badge ${d.status}" title="${escapeHtmlAttr(statusText)}">${escapeHtmlAttr(statusText)}</span>
             </td>
             <td class="col-category">
-                <span class="category-badge ${d.category || 'other'}">${d.category || 'other'}</span>
+                <span class="category-badge ${d.category || 'other'}">${escapeHtmlAttr(d.category || 'other')}</span>
             </td>
             <td class="col-speed">${d.status === 'downloading' ? formatSpeed(d.speed) : '-'}</td>
             <td class="col-time">${d.status === 'downloading' ? formatTimeRemaining(d.timeRemaining) : '-'}</td>
@@ -2978,6 +3007,83 @@ if (btnProfileSponsor) {
         if (window.api && window.api.openExternal) {
             window.api.openExternal('https://saveify.pages.dev/#sponsor');
         }
+    });
+}
+
+// Search & Quick Grab Top Bar Controls
+const searchDownloadsInput = document.getElementById('search-downloads-input');
+const btnClearSearch = document.getElementById('btn-clear-search');
+if (searchDownloadsInput) {
+    searchDownloadsInput.addEventListener('input', () => {
+        searchQuery = searchDownloadsInput.value || '';
+        if (btnClearSearch) {
+            btnClearSearch.style.display = searchQuery ? 'inline-block' : 'none';
+        }
+        renderDownloads();
+    });
+}
+if (btnClearSearch) {
+    btnClearSearch.addEventListener('click', () => {
+        searchQuery = '';
+        if (searchDownloadsInput) searchDownloadsInput.value = '';
+        btnClearSearch.style.display = 'none';
+        renderDownloads();
+    });
+}
+
+const quickUrlInput = document.getElementById('quick-url-input');
+const btnQuickGrab = document.getElementById('btn-quick-grab');
+function triggerQuickGrab() {
+    const raw = quickUrlInput ? quickUrlInput.value.trim() : '';
+    if (!raw) {
+        if (btnAddUrl) btnAddUrl.click();
+        return;
+    }
+    if (window.api && window.api.openInfoWindow) {
+        window.api.openInfoWindow({ url: raw });
+    } else if (typeof handleGrabbedUrl === 'function') {
+        handleGrabbedUrl({ url: raw });
+    }
+    if (quickUrlInput) quickUrlInput.value = '';
+}
+if (btnQuickGrab) btnQuickGrab.addEventListener('click', triggerQuickGrab);
+if (quickUrlInput) {
+    quickUrlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            triggerQuickGrab();
+        }
+    });
+}
+
+// Quick Dark/Light Theme Toggle in Toolbar
+const btnQuickTheme = document.getElementById('btn-quick-theme');
+if (btnQuickTheme) {
+    btnQuickTheme.addEventListener('click', async () => {
+        const currentTheme = (appSettings && appSettings.theme) || 'dark';
+        const nextTheme = currentTheme === 'light' ? 'dark' : 'light';
+        const nextAccent = (appSettings && appSettings.accentColor) || 'blue';
+        applyThemeAndAccent(nextTheme, nextAccent);
+        const sel = document.getElementById('setting-select-theme');
+        if (sel) sel.value = nextTheme;
+        if (appSettings) {
+            appSettings.theme = nextTheme;
+            try { await window.api.saveSettings(appSettings); } catch (_) {}
+        }
+    });
+}
+
+// Sidebar Portal & Sponsor Quick Links
+const navOpenPortal = document.getElementById('nav-open-portal');
+if (navOpenPortal) {
+    navOpenPortal.addEventListener('click', () => {
+        if (window.api && window.api.openExternal) window.api.openExternal('https://saveify.pages.dev/portal');
+    });
+}
+const navOpenSponsor = document.getElementById('nav-open-sponsor');
+if (navOpenSponsor) {
+    navOpenSponsor.addEventListener('click', () => {
+        if (window.api && window.api.openExternal) window.api.openExternal('https://saveify.pages.dev/#sponsor');
     });
 }
 
