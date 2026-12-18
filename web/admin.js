@@ -1523,12 +1523,12 @@ async function loadAnalyticsCharts() {
                 datasets: [{
                     label: "Signups",
                     data: signupCounts.length ? signupCounts : [0],
-                    borderColor: "#00d2e8",
-                    backgroundColor: "rgba(0, 210, 232, 0.14)",
+                    borderColor: "#3b82f6",
+                    backgroundColor: "rgba(59, 130, 246, 0.14)",
                     borderWidth: 2.5,
                     fill: true,
                     tension: 0.4,
-                    pointBackgroundColor: "#00d2e8",
+                    pointBackgroundColor: "#3b82f6",
                     pointRadius: 3
                 }]
             },
@@ -1560,7 +1560,7 @@ async function loadAnalyticsCharts() {
             "TRIAL": "#64748b",
             "MONTHLY": "#3b82f6",
             "YEARLY": "#10b981",
-            "LIFETIME": "#00d2e8"
+            "LIFETIME": "#6366f1"
         };
         const planColors = (data.plans || []).map(item => colorPalette[item.plan_type.toUpperCase()] || "#8b5cf6");
 

@@ -620,7 +620,7 @@ function renderDownloads() {
             <tr class="empty-state-row">
                 <td colspan="9" class="empty-state">
                     <div class="empty-state-card">
-                        <i class="fa-solid fa-cloud-arrow-down empty-icon" style="color: #00d2e8;"></i>
+                        <i class="fa-solid fa-cloud-arrow-down empty-icon" style="color: #3b82f6;"></i>
                         <h4 style="font-size: 14px; font-weight: 700; color: var(--text-main);">${q ? 'No matching downloads' : 'Ready to Save Anything'}</h4>
                         <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">${q ? 'Try a different search keyword or clear the search box.' : 'Paste any link in the Quick Grab bar above or click <strong>Add URL</strong> to download.'}</p>
                     </div>
