@@ -10,6 +10,7 @@ class YtDlpDownloader extends EventEmitter {
         super();
         this.url = url;
         this.savePath = savePath;
+        this.initialSavePath = savePath;
         const { app } = require('electron');
         const isWin = process.platform === 'win32';
         const isMac = process.platform === 'darwin';
@@ -49,6 +50,17 @@ class YtDlpDownloader extends EventEmitter {
         this.referer = options.referer || null;
         this.rateLimit = options.rateLimit || null; // in KB/s
         this.downloadSubtitles = options.downloadSubtitles || false;
+        this.cookiesFile = options.cookiesFile || null;
+
+        try {
+            const { app } = require('electron');
+            if (!this.cookiesFile && app && typeof app.getPath === 'function') {
+                const defaultCookiePath = path.join(app.getPath('userData'), 'ytdlp_cookies.txt');
+                if (fs.existsSync(defaultCookiePath) && fs.statSync(defaultCookiePath).size > 20) {
+                    this.cookiesFile = defaultCookiePath;
+                }
+            }
+        } catch (_) {}
         
         // Progress state
         this.totalSize = options.totalSize || 0;
@@ -418,6 +430,7 @@ class YtDlpDownloader extends EventEmitter {
                 '--no-warnings',
                 '-J'
             ];
+            this.appendRuntimeAndCookieArgs(args);
             
             const spawnEnv = { ...process.env };
             const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
@@ -461,6 +474,7 @@ class YtDlpDownloader extends EventEmitter {
                 '--no-warnings',
                 '-J'
             ];
+            this.appendRuntimeAndCookieArgs(args);
             
             const spawnEnv = { ...process.env };
             const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
@@ -498,6 +512,17 @@ class YtDlpDownloader extends EventEmitter {
     }
 
 
+    appendRuntimeAndCookieArgs(args) {
+        if (this.cookiesFile && fs.existsSync(this.cookiesFile)) {
+            args.push('--cookies', this.cookiesFile);
+        }
+        try {
+            const { execFileSync } = require('child_process');
+            execFileSync(process.platform === 'win32' ? 'where' : 'which', ['node'], { stdio: 'ignore', timeout: 1500 });
+            args.push('--js-runtimes', 'node');
+        } catch (_) {}
+    }
+
     async start(resume = false) {
         if (this.status === 'downloading') return;
         this.isKilled = false;
@@ -515,19 +540,7 @@ class YtDlpDownloader extends EventEmitter {
                 }
             }
 
-            // Fetch exact formats size at start if not set, to make total size display instantly
-            if (this.url.startsWith('http') && !this.totalSize) {
-                try {
-                    const sizes = await this.getFormatSizes();
-                    if (sizes && sizes.totalSize > 0) {
-                        this.videoSize = sizes.videoSize;
-                        this.audioSize = sizes.audioSize;
-                        this.totalSize = sizes.totalSize;
-                    }
-                } catch (e) {
-                    console.error('[YtDlpDownloader] Failed to pre-fetch format sizes:', e);
-                }
-            }
+            // Skip redundant --dump-single-json pre-scrape (yt-dlp prints exact total size in live download progress within 1s)
             
             this.status = 'downloading';
             this.emit('status', this.status);
@@ -552,24 +565,24 @@ class YtDlpDownloader extends EventEmitter {
                     '--audio-quality', '0'
                 );
             } else if (this.quality === '2160p') {
-                args.push('-f', 'bestvideo[height<=2160]+bestaudio/bestvideo[height<=2160]/best[height<=2160]/best');
+                args.push('-f', 'bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best', '--merge-output-format', 'mp4');
             } else if (this.quality === '1440p') {
-                args.push('-f', 'bestvideo[height<=1440]+bestaudio/bestvideo[height<=1440]/best[height<=1440]/best');
+                args.push('-f', 'bestvideo[height<=1440][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best', '--merge-output-format', 'mp4');
             } else if (this.quality === '1080p') {
-                args.push('-f', 'bestvideo[height<=1080]+bestaudio/bestvideo[height<=1080]/best[height<=1080]/best');
+                args.push('-f', 'bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best', '--merge-output-format', 'mp4');
             } else if (this.quality === '720p') {
-                args.push('-f', 'bestvideo[height<=720]+bestaudio/bestvideo[height<=720]/best[height<=720]/best');
+                args.push('-f', 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best', '--merge-output-format', 'mp4');
             } else if (this.quality === '480p') {
-                args.push('-f', 'bestvideo[height<=480]+bestaudio/bestvideo[height<=480]/best[height<=480]/best');
+                args.push('-f', 'bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best[height<=480]/best', '--merge-output-format', 'mp4');
             } else if (this.quality === '360p') {
-                args.push('-f', 'bestvideo[height<=360]+bestaudio/bestvideo[height<=360]/best[height<=360]/best');
+                args.push('-f', 'bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=360]+bestaudio/best[height<=360]/best', '--merge-output-format', 'mp4');
             } else if (this.quality === '240p') {
-                args.push('-f', 'bestvideo[height<=240]+bestaudio/bestvideo[height<=240]/best[height<=240]/best');
+                args.push('-f', 'bestvideo[height<=240][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=240]+bestaudio/best[height<=240]/best', '--merge-output-format', 'mp4');
             } else if (this.quality === '144p') {
-                args.push('-f', 'bestvideo[height<=144]+bestaudio/bestvideo[height<=144]/best[height<=144]/best');
+                args.push('-f', 'bestvideo[height<=144][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=144]+bestaudio/best[height<=144]/best', '--merge-output-format', 'mp4');
             } else {
-                // Default: safest merged format with single-stream fallbacks
-                args.push('-f', 'bestvideo+bestaudio/bestvideo/best');
+                // Default: prefer native mp4+m4a with safe merged/single-stream fallbacks
+                args.push('-f', 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/bestvideo/best', '--merge-output-format', 'mp4');
             }
 
             if (this.quality !== 'subtitles' && this.downloadSubtitles) {
@@ -597,12 +610,7 @@ class YtDlpDownloader extends EventEmitter {
                 '--no-check-certificates'
             );
 
-            // Only attach --js-runtimes node if node binary exists on PATH (prevents missing-runtime warnings)
-            try {
-                const { execFileSync } = require('child_process');
-                execFileSync(process.platform === 'win32' ? 'where' : 'which', ['node'], { stdio: 'ignore', timeout: 1500 });
-                args.push('--js-runtimes', 'node');
-            } catch (_) {}
+            this.appendRuntimeAndCookieArgs(args);
 
             if (!this.url.includes('youtube.com') && !this.url.includes('youtu.be')) {
                 args.push('--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
@@ -634,8 +642,11 @@ class YtDlpDownloader extends EventEmitter {
             let lastStderrError = '';
 
             this.childProcess.stdout.on('data', (data) => {
-                const line = data.toString().trim();
-                this.parseOutput(line);
+                const lines = data.toString().split(/\r?\n|\r/);
+                for (const rawLine of lines) {
+                    const line = rawLine.trim();
+                    if (line) this.parseOutput(line);
+                }
             });
 
             this.childProcess.stderr.on('data', (data) => {
@@ -650,11 +661,16 @@ class YtDlpDownloader extends EventEmitter {
             this.childProcess.on('close', (code) => {
                 if (this.isKilled) return;
 
-                // Check if final path exists, if not, scan for alternative extensions
+                // Check if final path exists, if not, fall back to initialSavePath or scan for alternative extensions
+                if (!fs.existsSync(this.savePath) && this.initialSavePath && fs.existsSync(this.initialSavePath)) {
+                    this.savePath = this.initialSavePath;
+                    this.emit('filePathChanged', this.savePath);
+                }
                 if (!fs.existsSync(this.savePath)) {
-                    const dir = path.dirname(this.savePath);
-                    const ext = path.extname(this.savePath);
-                    const baseName = path.basename(this.savePath, ext);
+                    const refPath = this.initialSavePath || this.savePath;
+                    const dir = path.dirname(refPath);
+                    const ext = path.extname(refPath);
+                    const baseName = path.basename(refPath, ext);
                     
                     if (fs.existsSync(dir)) {
                         if (this.quality === 'subtitles') {
@@ -732,19 +748,14 @@ class YtDlpDownloader extends EventEmitter {
                 this.emit('filePathChanged', finalPath);
             }
         } else if (line.includes('has already been downloaded')) {
-            const isAudioTrack = line.includes('.f140.') || 
-                                 line.includes('.f251.') || 
-                                 line.includes('.f249.') || 
-                                 line.includes('.f250.') || 
-                                 line.includes('.f171.') || 
-                                 line.includes('.f139.') ||
+            const isAudioTrack = /\.f(?:140|251|249|250|171|139)(?:-[^.\s]+)?\./.test(line) ||
                                  line.endsWith('.m4a');
             if (isAudioTrack) {
                 this.audioCompleted = true;
             } else {
                 this.videoCompleted = true;
             }
-        } else if (line.startsWith('[ffmpeg] Merging formats into')) {
+        } else if (line.startsWith('[Merger] Merging formats into') || line.startsWith('[ffmpeg] Merging formats into')) {
             this.statusDetail = 'Merging...';
             const match = line.match(/Merging formats into\s*"([^"]+)"/) || line.match(/Merging formats into\s*(.+)/);
             if (match) {
@@ -757,12 +768,7 @@ class YtDlpDownloader extends EventEmitter {
             if (match) {
                 const finalPath = match[1].trim();
                 
-                const isAudioTrack = finalPath.includes('.f140.') || 
-                                     finalPath.includes('.f251.') || 
-                                     finalPath.includes('.f249.') || 
-                                     finalPath.includes('.f250.') || 
-                                     finalPath.includes('.f171.') || 
-                                     finalPath.includes('.f139.') ||
+                const isAudioTrack = /\.f(?:140|251|249|250|171|139)(?:-[^.\s]+)?\./.test(finalPath) ||
                                      finalPath.endsWith('.m4a');
                 
                 if (this.quality === 'audio') {
@@ -789,8 +795,9 @@ class YtDlpDownloader extends EventEmitter {
                                    finalPath.endsWith('.ass') || 
                                    finalPath.endsWith('.sbv') ||
                                    finalPath.endsWith('.lrc');
+                const isTempStreamFile = /\.f[A-Za-z0-9_-]+\./.test(path.basename(finalPath));
                 
-                if (!finalPath.endsWith('.part') && !/\.f\d+\./.test(finalPath) && !isSubtitle) {
+                if (!finalPath.endsWith('.part') && !isTempStreamFile && !isSubtitle && !(isAudioTrack && this.quality !== 'audio')) {
                     this.savePath = finalPath;
                     this.emit('filePathChanged', finalPath);
                 }

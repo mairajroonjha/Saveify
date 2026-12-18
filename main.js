@@ -773,13 +773,38 @@ function bringMainWindowToFront() {
     }
 }
 
+function saveSyncedBrowserCookies(netscapeCookies) {
+    if (!netscapeCookies || typeof netscapeCookies !== 'string' || !netscapeCookies.includes('\t')) return;
+    try {
+        const cookieFile = path.join(app.getPath('userData'), 'ytdlp_cookies.txt');
+        const existingLines = fs.existsSync(cookieFile)
+            ? fs.readFileSync(cookieFile, 'utf8').split(/\r?\n/).filter(l => l && !l.startsWith('#'))
+            : [];
+        const newLines = netscapeCookies.split(/\r?\n/).filter(l => l && !l.startsWith('#'));
+        const map = new Map();
+        for (const l of existingLines) {
+            const cols = l.split('\t');
+            if (cols.length >= 7) map.set(`${cols[0]}|${cols[2]}|${cols[5]}`, l);
+        }
+        for (const l of newLines) {
+            const cols = l.split('\t');
+            if (cols.length >= 7) map.set(`${cols[0]}|${cols[2]}|${cols[5]}`, l);
+        }
+        const merged = ['# Netscape HTTP Cookie File', ...map.values()].join('\n') + '\n';
+        fs.writeFileSync(cookieFile, merged, 'utf8');
+    } catch (e) {
+        console.warn('[Cookies Sync] Failed to persist Netscape cookies:', e.message);
+    }
+}
+
 function handleIpcRequest(request, socket) {
     if (request.action === 'get-settings') {
         socket.write(JSON.stringify(settings));
         socket.end();
     } else if (request.action === 'grab') {
         const payload = request.payload || request;
-        const { url, filename, quality, referer, userAgent, engine, cookies } = payload;
+        const { url, filename, quality, referer, userAgent, engine, cookies, netscapeCookies } = payload;
+        if (netscapeCookies) saveSyncedBrowserCookies(netscapeCookies);
         if (url) {
             createInfoWindow(url, filename, quality, referer, userAgent, engine, cookies);
             socket.write(JSON.stringify({ status: 'ok' }));
@@ -789,7 +814,8 @@ function handleIpcRequest(request, socket) {
         socket.end();
     } else if (request.action === 'get-video-info') {
         const payload = request.payload || request;
-        const { url } = payload;
+        const { url, netscapeCookies } = payload;
+        if (netscapeCookies) saveSyncedBrowserCookies(netscapeCookies);
         if (url) {
             fetchVideoFormatsAndSizes(url)
                 .then(result => {
@@ -824,6 +850,7 @@ async function fetchVideoFormatsAndSizes(url) {
             '--no-warnings',
             '-J'
         ];
+        dummy.appendRuntimeAndCookieArgs(args);
         
         const spawnEnv = { ...process.env };
         const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
@@ -2296,7 +2323,7 @@ async function startDownload(download, isResume = false) {
     }
 
     let engine;
-    if (download.engine === 'ytdlp' || isStreamUrl(download.url)) {
+    if (download.engine === 'ytdlp' || (download.engine !== 'native' && isStreamUrl(download.url))) {
         let rateLimit = null;
         if (settings.speedLimitEnabled && settings.maxSpeedLimit > 0) {
             const activeCount = Object.keys(activeEngines).length + 1;
@@ -2324,7 +2351,7 @@ async function startDownload(download, isResume = false) {
     updateActiveDownloadLimits();
 
     engine.on('status', (status) => {
-        if (status === 'failed' && (download.engine === 'ytdlp' || isStreamUrl(download.url)) && !download._hasRetriedEngine) {
+        if (status === 'failed' && download.engine === 'ytdlp' && !isStreamUrl(download.url) && !download._hasRetriedEngine) {
             console.warn(`[startDownload] Stream engine failed for ${download.url}. Failing over to native HTTP DownloadEngine...`);
             download._hasRetriedEngine = true;
             download.engine = 'native';
@@ -2419,6 +2446,7 @@ async function startDownload(download, isResume = false) {
     engine.on('error', (err) => {
         console.error(`Download error on ${download.id}:`, err);
         download.status = 'failed';
+        download.statusDetail = err && err.message ? err.message : 'Download failed';
         download.speed = 0;
         download.timeRemaining = -1;
         saveDownloads();

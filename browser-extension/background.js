@@ -174,43 +174,64 @@ function tryResolveViaActiveTab(url, callback) {
     });
 }
 
-function getCookiesForUrl(url, callback) {
+function formatNetscapeCookies(cookies) {
+    if (!cookies || !cookies.length) return '';
+    const lines = ['# Netscape HTTP Cookie File'];
+    for (const c of cookies) {
+        if (!c || !c.domain || !c.name) continue;
+        const domain = c.domain;
+        const includeSubdomains = domain.startsWith('.') ? 'TRUE' : 'FALSE';
+        const pathVal = c.path || '/';
+        const secure = c.secure ? 'TRUE' : 'FALSE';
+        const expiry = c.expirationDate ? Math.floor(c.expirationDate) : 0;
+        const val = String(c.value || '').replace(/[\r\n\t]/g, '');
+        lines.push(`${domain}\t${includeSubdomains}\t${pathVal}\t${secure}\t${expiry}\t${c.name}\t${val}`);
+    }
+    return lines.join('\n') + '\n';
+}
+
+function getCookieDetailsForUrl(url, callback) {
     if (!chrome.cookies || !url || url.startsWith('data:')) {
-        callback('');
+        callback({ header: '', netscape: '' });
         return;
     }
     const cleanUrl = url.startsWith('blob:') ? url.replace('blob:', '') : url;
+    let domain = '';
+    try { domain = new URL(cleanUrl).hostname; } catch(e) {}
+    const parts = domain ? domain.split('.') : [];
+    const parentDomain = parts.length > 2 ? parts.slice(-2).join('.') : domain;
+
     try {
         chrome.cookies.getAll({ url: cleanUrl }, (cookies) => {
-            if (!chrome.runtime.lastError && cookies && cookies.length > 0) {
-                const cookieHeader = cookies.map(c => `${c.name}=${c.value}`).join('; ');
-                callback(cookieHeader);
+            const urlCookies = (!chrome.runtime.lastError && cookies) ? cookies : [];
+            if (parentDomain) {
+                chrome.cookies.getAll({ domain: parentDomain }, (domainCookies) => {
+                    const mergedMap = new Map();
+                    for (const c of urlCookies) mergedMap.set(`${c.domain}|${c.path}|${c.name}`, c);
+                    if (!chrome.runtime.lastError && domainCookies) {
+                        for (const c of domainCookies) mergedMap.set(`${c.domain}|${c.path}|${c.name}`, c);
+                    }
+                    const all = Array.from(mergedMap.values());
+                    const header = all.map(c => `${c.name}=${c.value}`).join('; ');
+                    callback({ header, netscape: formatNetscapeCookies(all) });
+                });
             } else {
-                let domain = '';
-                try { domain = new URL(cleanUrl).hostname; } catch(e) {}
-                if (domain) {
-                    const parts = domain.split('.');
-                    const parentDomain = parts.length > 2 ? parts.slice(-2).join('.') : domain;
-                    chrome.cookies.getAll({ domain: parentDomain }, (domainCookies) => {
-                        if (!chrome.runtime.lastError && domainCookies && domainCookies.length > 0) {
-                            const cookieHeader = domainCookies.map(c => `${c.name}=${c.value}`).join('; ');
-                            callback(cookieHeader);
-                        } else {
-                            callback('');
-                        }
-                    });
-                } else {
-                    callback('');
-                }
+                const header = urlCookies.map(c => `${c.name}=${c.value}`).join('; ');
+                callback({ header, netscape: formatNetscapeCookies(urlCookies) });
             }
         });
     } catch(e) {
-        callback('');
+        callback({ header: '', netscape: '' });
     }
 }
 
+function getCookiesForUrl(url, callback) {
+    getCookieDetailsForUrl(url, (res) => callback(res.header || ''));
+}
+
 function sendToSaveify(url, filename, referer) {
-    getCookiesForUrl(url, (cookiesStr) => {
+    const cookieLookupUrl = (referer && referer.startsWith('http')) ? referer : url;
+    getCookieDetailsForUrl(cookieLookupUrl, ({ header, netscape }) => {
         sendNativeMessage({
             action: 'grab',
             payload: {
@@ -218,7 +239,8 @@ function sendToSaveify(url, filename, referer) {
                 filename: filename,
                 referer: referer || null,
                 userAgent: navigator.userAgent,
-                cookies: cookiesStr || null,
+                cookies: header || null,
+                netscapeCookies: netscape || null,
                 engine: 'basic'
             }
         }, (response) => {
@@ -321,6 +343,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true; // Keep channel open for async response
     }
     if (message && message.action === 'grab') {
+        const grabUrl = (message.payload && message.payload.url) || '';
+        if (message.payload && !message.payload.netscapeCookies && grabUrl) {
+            getCookieDetailsForUrl(grabUrl, ({ header, netscape }) => {
+                const enriched = {
+                    ...message.payload,
+                    cookies: message.payload.cookies || header || null,
+                    netscapeCookies: netscape || null
+                };
+                sendNativeMessage({ action: 'grab', payload: enriched }, (response) => sendResponse(response));
+            });
+            return true;
+        }
         sendNativeMessage({
             action: 'grab',
             payload: message.payload
@@ -335,11 +369,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
     if (message && message.action === 'get-video-info') {
-        sendNativeMessage({
-            action: 'get-video-info',
-            payload: { url: message.url }
-        }, (response) => {
-            sendResponse(response);
+        getCookieDetailsForUrl(message.url, ({ netscape }) => {
+            sendNativeMessage({
+                action: 'get-video-info',
+                payload: { url: message.url, netscapeCookies: netscape || null }
+            }, (response) => {
+                sendResponse(response);
+            });
         });
         return true;
     }
