@@ -4,9 +4,9 @@ if (process.platform === 'win32') {
     app.setAppUserModelId('com.saveify.app');
 }
 
-// Optimize memory usage (saves 50MB - 100MB RAM)
+// Optimize memory usage without starving Chromium/V8 renderer heap
 app.disableHardwareAcceleration();
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128 --expose-gc');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512 --expose-gc');
 app.commandLine.appendSwitch('disable-speech-api');
 app.commandLine.appendSwitch('disable-dev-shm-usage');
 app.commandLine.appendSwitch('disable-gpu-program-cache');
@@ -507,16 +507,61 @@ function saveDownloads() {
 // Active download engines in-memory
 const activeEngines = {};
 
+function getWindowBackgroundColor() {
+    const lightThemes = ['light', 'skeuomorphic', 'neumorphic', 'flat', 'minimalist', 'neobrutalist', 'claymorphic', 'biophilic', 'vintage'];
+    return settings && lightThemes.includes(settings.theme) ? '#f8fafc' : '#0b0f19';
+}
+
+function attachWindowSafetyHandlers(win, filePath, label, shouldShow = true) {
+    let shown = false;
+    const safeShow = () => {
+        if (shown || !shouldShow || !win || win.isDestroyed()) return;
+        shown = true;
+        win.show();
+    };
+
+    win.once('ready-to-show', safeShow);
+    // Guarantee window becomes visible even if a resource stalls
+    const showFallback = setTimeout(safeShow, 1800);
+    win.once('closed', () => clearTimeout(showFallback));
+
+    let reloadAttempts = 0;
+    win.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+        if (!isMainFrame || errorCode === -3) return;
+        console.error(`[${label}] Failed to load (${errorCode}): ${errorDescription} - ${validatedURL}`);
+        if (reloadAttempts < 2 && win && !win.isDestroyed()) {
+            reloadAttempts++;
+            setTimeout(() => {
+                if (win && !win.isDestroyed()) win.loadFile(filePath);
+            }, 350);
+        } else {
+            safeShow();
+        }
+    });
+
+    win.webContents.on('render-process-gone', (event, details) => {
+        console.error(`[${label}] Renderer process gone:`, details);
+        if (details && details.reason !== 'clean-exit' && reloadAttempts < 2 && win && !win.isDestroyed()) {
+            reloadAttempts++;
+            setTimeout(() => {
+                if (win && !win.isDestroyed()) win.loadFile(filePath);
+            }, 350);
+        }
+    });
+}
+
 function createMainWindow() {
     const startHidden = process.argv.includes('--hidden');
+    const htmlPath = path.join(__dirname, 'src', 'index.html');
     mainWindow = new BrowserWindow({
-        width: 1050,
-        height: 700,
-        minWidth: 480,
-        minHeight: 500,
+        width: 1240,
+        height: 750,
+        minWidth: 720,
+        minHeight: 520,
         title: "Saveify",
-        icon: path.join(__dirname, 'src', 'icon.png'), // we will create a placeholder or generate one
-        show: !startHidden,
+        icon: path.join(__dirname, 'src', 'icon.png'),
+        backgroundColor: getWindowBackgroundColor(),
+        show: false,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -525,7 +570,8 @@ function createMainWindow() {
         autoHideMenuBar: true
     });
 
-    mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
+    attachWindowSafetyHandlers(mainWindow, htmlPath, 'MainWindow', !startHidden);
+    mainWindow.loadFile(htmlPath);
 
     mainWindow.on('close', (event) => {
         if (!isQuitting) {
@@ -554,12 +600,15 @@ function createMainWindow() {
 }
 
 function createAuthWindow() {
+    const htmlPath = path.join(__dirname, 'src', 'auth.html');
     authWindow = new BrowserWindow({
         width: 430,
         height: 585,
         resizable: false,
         title: "Login - Saveify",
         icon: path.join(__dirname, 'src', 'icon.png'),
+        backgroundColor: '#0b0f19',
+        show: false,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -568,7 +617,8 @@ function createAuthWindow() {
         autoHideMenuBar: true
     });
 
-    authWindow.loadFile(path.join(__dirname, 'src', 'auth.html'));
+    attachWindowSafetyHandlers(authWindow, htmlPath, 'AuthWindow', true);
+    authWindow.loadFile(htmlPath);
 
     authWindow.on('closed', () => {
         authWindow = null;
@@ -652,6 +702,7 @@ function createInfoWindow(url = '', filename = '', quality = '', referer = '', u
         resizable: false,
         title: "Download File Info",
         icon: path.join(__dirname, 'src', 'icon.png'),
+        backgroundColor: getWindowBackgroundColor(),
         parent: (mainWindow && mainWindow.isVisible() && !mainWindow.isMinimized()) ? mainWindow : undefined,
         modal: (mainWindow && mainWindow.isVisible() && !mainWindow.isMinimized()),
         webPreferences: {
@@ -693,6 +744,8 @@ function createProgressWindow(downloadId) {
         height: 520,
         resizable: false,
         title: `Downloading: ${download.filename}`,
+        icon: path.join(__dirname, 'src', 'icon.png'),
+        backgroundColor: getWindowBackgroundColor(),
         parent: mainWindow || undefined,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -1103,7 +1156,14 @@ if (!gotTheLock) {
         if (!settings.authToken) {
             createAuthWindow();
         } else {
-            const license = await verifyLicenseStatus();
+            const license = await Promise.race([
+                verifyLicenseStatus(),
+                new Promise(resolve => setTimeout(() => resolve({
+                    success: true,
+                    status: 'free',
+                    limits: { maxSegments: 32, maxSpeedBytes: 0 }
+                }), 7500))
+            ]);
             if (license && license.status === 'unauthorized') {
                 // Token is completely invalid/unauthorized -> clear and open login page
                 settings.authToken = null;

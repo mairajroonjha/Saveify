@@ -169,13 +169,16 @@ async function init() {
         return;
     }
 
-    // Hide splash screen after delay
+    // Hide splash screen after delay and remove from compositing layer
     setTimeout(() => {
         const splash = document.getElementById('splash-screen');
         if (splash) {
             splash.classList.add('fade-out');
+            setTimeout(() => {
+                splash.style.display = 'none';
+            }, 850);
         }
-    }, 2800);
+    }, 1400);
 
     // Fetch and apply settings
     try {

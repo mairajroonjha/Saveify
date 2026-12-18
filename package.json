@@ -54,6 +54,8 @@
     "files": [
       "**/*",
       "!bin/**/*",
+      "!backend/**/*",
+      "!web/**/*",
       "!browser-extension/**/*",
       "!browser-extension.crx",
       "!browser-extension.pem",
