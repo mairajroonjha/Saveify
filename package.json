@@ -20,10 +20,8 @@
     "directories": {
       "output": "dist"
     },
+    "compression": "maximum",
     "asar": true,
-    "asarUnpack": [
-      "bin/**/*"
-    ],
     "extraResources": [
       {
         "from": "bin",
@@ -45,16 +43,17 @@
     },
     "nsis": {
       "oneClick": false,
+      "artifactName": "${productName}.Setup.${version}.${ext}",
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Saveify",
-      "artifactName": "Saveify.Setup.${version}.${ext}",
       "deleteAppDataOnUninstall": true,
       "include": "build/installer.nsh"
     },
     "files": [
       "**/*",
+      "!bin/**/*",
       "!browser-extension/**/*",
       "!browser-extension.crx",
       "!browser-extension.pem",
