@@ -3073,12 +3073,22 @@ if (btnQuickTheme) {
     });
 }
 
+// Bind Customer Portal buttons (Toolbar + Profile + Sidebar)
+const CUSTOMER_PORTAL_URL = 'https://saveify.pages.dev/portal';
+function openCustomerPortalUrl() {
+    if (window.api && window.api.openExternal) {
+        window.api.openExternal(CUSTOMER_PORTAL_URL);
+    }
+}
+const btnToolbarPortal = document.getElementById('btn-toolbar-portal');
+if (btnToolbarPortal) btnToolbarPortal.addEventListener('click', openCustomerPortalUrl);
+const btnProfilePortal = document.getElementById('btn-profile-portal');
+if (btnProfilePortal) btnProfilePortal.addEventListener('click', openCustomerPortalUrl);
+
 // Sidebar Portal & Sponsor Quick Links
 const navOpenPortal = document.getElementById('nav-open-portal');
 if (navOpenPortal) {
-    navOpenPortal.addEventListener('click', () => {
-        if (window.api && window.api.openExternal) window.api.openExternal('https://saveify.pages.dev/portal');
-    });
+    navOpenPortal.addEventListener('click', openCustomerPortalUrl);
 }
 const navOpenSponsor = document.getElementById('nav-open-sponsor');
 if (navOpenSponsor) {

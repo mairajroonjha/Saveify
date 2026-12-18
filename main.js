@@ -592,6 +592,12 @@ function createTray() {
                 }
             } 
         },
+        {
+            label: 'Open Customer Portal',
+            click: () => {
+                shell.openExternal('https://saveify.pages.dev/portal');
+            }
+        },
         { type: 'separator' },
         { 
             label: 'Quit', 
