@@ -24,7 +24,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install dependencies
         run: npm install
@@ -41,7 +41,9 @@ jobs:
           Remove-Item -Force "bin/ffmpeg.zip", "bin/ffprobe.zip"
 
       - name: Build Windows Installer
-        run: npx electron-builder --win --x64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder --win --x64 --publish never
 
       - name: Publish Release Asset to GitHub Releases
         uses: softprops/action-gh-release@v2
