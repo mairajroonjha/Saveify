@@ -423,63 +423,76 @@ class YtDlpDownloader extends EventEmitter {
     }
 
     async getFormatSizes() {
-        return new Promise((resolve) => {
-            const args = [
-                this.url,
-                '--dump-single-json',
-                '--no-warnings',
-                '-J'
-            ];
-            this.appendRuntimeAndCookieArgs(args);
-            
-            const spawnEnv = { ...process.env };
-            const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
-            spawnEnv[pathKey] = `${this.binDir}${path.delimiter}${spawnEnv[pathKey] || ''}`;
-            
-            console.log('[YtDlpDownloader] Fetching dynamic format sizes for pre-calc:', this.binPath, args.join(' '));
-            
-            const child = spawn(this.binPath, args, { env: spawnEnv });
-            let stdoutData = '';
-            
-            child.stdout.on('data', chunk => stdoutData += chunk.toString());
-            
-            child.on('close', (code) => {
-                if (code === 0) {
-                    try {
-                        const parsed = JSON.parse(stdoutData);
-                        const sizes = this.calculateParsedSizes(parsed, this.quality);
-                        resolve({ videoSize: sizes.videoSize, audioSize: sizes.audioSize, totalSize: sizes.totalSize });
-                    } catch (e) {
-                        console.error('[YtDlpDownloader] Error parsing format JSON:', e);
-                        resolve(null);
-                    }
-                } else {
-                    resolve(null);
-                }
+        try {
+            await this.ensureBinary();
+            const parsed = await this.fetchRawFormatsJson(this.url);
+            const sizes = this.calculateParsedSizes(parsed, this.quality);
+            return { videoSize: sizes.videoSize, audioSize: sizes.audioSize, totalSize: sizes.totalSize };
+        } catch (e) {
+            console.error('[YtDlpDownloader] Error in getFormatSizes:', e.message);
+            return null;
+        }
+    }
+
+    hasAuthYouTubeCookies() {
+        try {
+            if (!this.cookiesFile || !fs.existsSync(this.cookiesFile)) return false;
+            const lines = fs.readFileSync(this.cookiesFile, 'utf8').split(/\r?\n/);
+            return lines.some(l => {
+                if (!l || l.startsWith('#')) return false;
+                const cols = l.split('\t');
+                return cols.length >= 7 && /^(SID|__Secure-1PSID|__Secure-3PSID|SAPISID|LOGIN_INFO)$/.test(cols[5]);
             });
-            
-            child.on('error', () => resolve(null));
-        });
+        } catch (_) {
+            return false;
+        }
+    }
+
+    hasNodeRuntime() {
+        if (typeof this._hasNode === 'boolean') return this._hasNode;
+        try {
+            const { execFileSync } = require('child_process');
+            execFileSync(process.platform === 'win32' ? 'where' : 'which', ['node'], { stdio: 'ignore', timeout: 1500 });
+            this._hasNode = true;
+        } catch (_) {
+            this._hasNode = false;
+        }
+        return this._hasNode;
     }
 
     getFallbackStrategies(targetUrl) {
-        const strategies = [{}];
+        const hasCookiesFile = !!(this.cookiesFile && fs.existsSync(this.cookiesFile));
         if (this.isYouTubeUrl(targetUrl)) {
-            if (this.cookiesFile && fs.existsSync(this.cookiesFile)) {
-                strategies.push({ skipCookies: true });
+            const hasNode = this.hasNodeRuntime();
+            const hasAuthCookies = this.hasAuthYouTubeCookies();
+            const strategies = [];
+
+            if (hasAuthCookies && hasNode) {
+                strategies.push({ useJsRuntime: true, allowDefaultClients: true });
+                strategies.push({ skipCookies: true, clientOverride: 'visionos,tv' });
+                strategies.push({ useJsRuntime: true, skipCookies: true, allowDefaultClients: true });
+            } else {
+                strategies.push({ skipCookies: true, clientOverride: 'visionos,tv' });
+                if (hasCookiesFile) {
+                    strategies.push({ clientOverride: 'visionos,tv' });
+                }
+                if (hasNode) {
+                    strategies.push({ useJsRuntime: true, allowDefaultClients: true });
+                }
             }
-            strategies.push({ useJsRuntime: true });
+
             if (this.hasFirefoxProfile()) {
-                strategies.push({ cookiesFromBrowser: 'firefox' });
+                strategies.push({ cookiesFromBrowser: 'firefox', useJsRuntime: hasNode, allowDefaultClients: true });
             }
+            return strategies;
         }
-        return strategies;
+
+        return hasCookiesFile ? [{}, { skipCookies: true }] : [{}];
     }
 
-    async getInfo(urlToProbe, targetQuality = null) {
+    async fetchRawFormatsJson(urlToProbe) {
         await this.ensureBinary();
         const targetUrl = urlToProbe || this.url;
-        const qual = targetQuality || this.quality;
         const strategies = this.getFallbackStrategies(targetUrl);
 
         const spawnEnv = { ...process.env };
@@ -513,14 +526,7 @@ class YtDlpDownloader extends EventEmitter {
                 if (code === 0 && stdoutData.trim()) {
                     try {
                         const parsed = JSON.parse(stdoutData);
-                        const sizes = this.calculateParsedSizes(parsed, qual);
-                        resolve({
-                            filesize: sizes.totalSize,
-                            filesize_approx: sizes.totalSize,
-                            videoSize: sizes.videoSize,
-                            audioSize: sizes.audioSize,
-                            title: sizes.title
-                        });
+                        resolve(parsed);
                         return;
                     } catch (e) {
                         console.error('[YtDlpDownloader] Error parsing probe JSON:', e);
@@ -540,6 +546,20 @@ class YtDlpDownloader extends EventEmitter {
         });
 
         return runProbeAttempt(0);
+    }
+
+    async getInfo(urlToProbe, targetQuality = null) {
+        const targetUrl = urlToProbe || this.url;
+        const qual = targetQuality || this.quality;
+        const parsed = await this.fetchRawFormatsJson(targetUrl);
+        const sizes = this.calculateParsedSizes(parsed, qual);
+        return {
+            filesize: sizes.totalSize,
+            filesize_approx: sizes.totalSize,
+            videoSize: sizes.videoSize,
+            audioSize: sizes.audioSize,
+            title: sizes.title
+        };
     }
 
 
@@ -568,16 +588,12 @@ class YtDlpDownloader extends EventEmitter {
         }
 
         if (this.isYouTubeUrl(targetUrl)) {
-            if (opts.useJsRuntime) {
-                args.push('--extractor-args', 'youtube:player_client=tv,web');
-                try {
-                    const { execFileSync } = require('child_process');
-                    execFileSync(process.platform === 'win32' ? 'where' : 'which', ['node'], { stdio: 'ignore', timeout: 1500 });
-                    args.push('--js-runtimes', 'node');
-                } catch (_) {}
-            } else {
-                // Prefer visionos / tv clients over web+node
-                // so YouTube does not trigger web-client bot checks on anonymous/rotated cookies
+            if (opts.useJsRuntime && this.hasNodeRuntime()) {
+                args.push('--js-runtimes', 'node');
+            }
+            if (opts.clientOverride) {
+                args.push('--extractor-args', `youtube:player_client=${opts.clientOverride}`);
+            } else if (!opts.allowDefaultClients) {
                 args.push('--extractor-args', 'youtube:player_client=visionos,tv');
             }
         }
@@ -789,8 +805,8 @@ class YtDlpDownloader extends EventEmitter {
                         this.status = 'completed';
                         this.emit('status', this.status);
                         this.emit('completed');
-                    } else if (attemptIndex + 1 < fallbackStrategies.length && /not a bot|sign in|cookies|requested format/i.test(lastStderrError || '')) {
-                        console.warn(`[yt-dlp] Attempt ${attemptIndex + 1} failed ("${lastStderrError}"), retrying with fallback strategy...`);
+                    } else if (attemptIndex + 1 < fallbackStrategies.length) {
+                        console.warn(`[yt-dlp] Attempt ${attemptIndex + 1} failed ("${lastStderrError || code}"), retrying with fallback strategy...`);
                         runAttempt(attemptIndex + 1);
                     } else {
                         this.status = 'failed';

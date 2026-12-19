@@ -897,128 +897,91 @@ function handleIpcRequest(request, socket) {
 
 async function fetchVideoFormatsAndSizes(url) {
     const dummy = new YtDlpDownloader(url, 'dummy-path');
-    await dummy.ensureBinary();
-    
-    return new Promise((resolve) => {
-        const binPath = dummy.binPath;
-        const binDir = dummy.binDir;
-        
-        const args = [
-            url,
-            '--dump-single-json',
-            '--no-warnings',
-            '-J'
+    try {
+        const parsed = await dummy.fetchRawFormatsJson(url);
+        if (!parsed || !parsed.formats) {
+            return { success: false, error: 'No formats found' };
+        }
+
+        const videoFormats = parsed.formats.filter(f => f.vcodec !== 'none' && f.acodec === 'none');
+        const audioFormats = parsed.formats.filter(f => f.acodec !== 'none' && f.vcodec === 'none');
+        const combinedFormats = parsed.formats.filter(f => f.vcodec !== 'none' && f.acodec !== 'none');
+
+        // Sort audio descending by abr
+        audioFormats.sort((a, b) => (b.abr || 0) - (a.abr || 0));
+        const bestAudio = audioFormats[0];
+        let aSize = 0;
+        if (bestAudio) {
+            aSize = bestAudio.filesize || bestAudio.filesize_approx || (parsed.duration ? Math.round(parsed.duration * ((bestAudio.abr || 128) * 1000 / 8)) : 0);
+        }
+
+        const resolutions = [
+            { height: 2160, quality: '2160p', label: 'MKV Video - 2160p 4K', icon: '💎' },
+            { height: 1440, quality: '1440p', label: 'MKV Video - 1440p 2K', icon: '🌟' },
+            { height: 1080, quality: '1080p', label: 'MP4 Video - 1080p HD', icon: '🎬' },
+            { height: 720, quality: '720p', label: 'MP4 Video - 720p HD', icon: '⚡' },
+            { height: 480, quality: '480p', label: 'MP4 Video - 480p', icon: '📀' },
+            { height: 360, quality: '360p', label: 'MP4 Video - 360p', icon: '📱' },
+            { height: 240, quality: '240p', label: 'MP4 Video - 240p', icon: '🎞️' },
+            { height: 144, quality: '144p', label: 'MP4 Video - 144p', icon: '🎦' }
         ];
-        dummy.appendRuntimeAndCookieArgs(args, url);
-        
-        const spawnEnv = { ...process.env };
-        const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
-        spawnEnv[pathKey] = `${binDir}${path.delimiter}${spawnEnv[pathKey] || ''}`;
-        
-        const child = spawn(binPath, args, { env: spawnEnv });
-        let stdoutData = '';
-        
-        child.stdout.on('data', (chunk) => {
-            stdoutData += chunk.toString();
-        });
-        
-        child.on('close', (code) => {
-            if (code === 0) {
-                try {
-                    const parsed = JSON.parse(stdoutData);
-                    if (!parsed.formats) {
-                        resolve({ success: false, error: 'No formats found' });
-                        return;
-                    }
-                    
-                    const videoFormats = parsed.formats.filter(f => f.vcodec !== 'none' && f.acodec === 'none');
-                    const audioFormats = parsed.formats.filter(f => f.acodec !== 'none' && f.vcodec === 'none');
-                    const combinedFormats = parsed.formats.filter(f => f.vcodec !== 'none' && f.acodec !== 'none');
-                    
-                    // Sort audio descending by abr
-                    audioFormats.sort((a, b) => (b.abr || 0) - (a.abr || 0));
-                    const bestAudio = audioFormats[0];
-                    let aSize = 0;
-                    if (bestAudio) {
-                        aSize = bestAudio.filesize || bestAudio.filesize_approx || 0;
-                    }
-                    
-                    const resolutions = [
-                        { height: 2160, quality: '2160p', label: 'MKV Video - 2160p 4K', icon: '💎' },
-                        { height: 1440, quality: '1440p', label: 'MKV Video - 1440p 2K', icon: '🌟' },
-                        { height: 1080, quality: '1080p', label: 'MP4 Video - 1080p HD', icon: '🎬' },
-                        { height: 720, quality: '720p', label: 'MP4 Video - 720p HD', icon: '⚡' },
-                        { height: 480, quality: '480p', label: 'MP4 Video - 480p', icon: '📀' },
-                        { height: 360, quality: '360p', label: 'MP4 Video - 360p', icon: '📱' },
-                        { height: 240, quality: '240p', label: 'MP4 Video - 240p', icon: '🎞️' },
-                        { height: 144, quality: '144p', label: 'MP4 Video - 144p', icon: '🎦' }
-                    ];
-                    
-                    const availableOptions = [];
-                    
-                    for (const res of resolutions) {
-                        const matchingVideo = videoFormats.filter(f => f.height === res.height);
-                        const matchingCombined = combinedFormats.filter(f => f.height === res.height);
-                        
-                        if (matchingVideo.length > 0) {
-                            matchingVideo.sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
-                            const bestV = matchingVideo[0];
-                            const vSize = bestV.filesize || bestV.filesize_approx || 0;
-                            const totalSize = vSize + aSize;
-                            availableOptions.push({
-                                quality: res.quality,
-                                label: res.label,
-                                icon: res.icon,
-                                size: totalSize
-                            });
-                        } else if (matchingCombined.length > 0) {
-                            matchingCombined.sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
-                            const bestC = matchingCombined[0];
-                            const totalSize = bestC.filesize || bestC.filesize_approx || 0;
-                            availableOptions.push({
-                                quality: res.quality,
-                                label: res.label,
-                                icon: res.icon,
-                                size: totalSize
-                            });
-                        }
-                    }
-                    
-                    if (audioFormats.length > 0) {
-                        availableOptions.push({
-                            quality: 'audio',
-                            label: 'MP3 Audio - High Quality',
-                            icon: '🎵',
-                            size: aSize
-                        });
-                    }
-                    
-                    const hasSubtitles = (parsed.subtitles && Object.keys(parsed.subtitles).length > 0) ||
-                                         (parsed.automatic_captions && Object.keys(parsed.automatic_captions).length > 0);
-                    
-                    if (hasSubtitles) {
-                        availableOptions.push({
-                            quality: 'subtitles',
-                            label: 'SRT Subtitles Only (English/Urdu/Hindi)',
-                            icon: '📝',
-                            size: 100 * 1024
-                        });
-                    }
-                    
-                    resolve({ success: true, title: parsed.title, options: availableOptions });
-                } catch (e) {
-                    console.error('[Get Video Info] Error parsing JSON:', e);
-                    resolve({ success: false, error: e.message });
-                }
-            } else {
-                resolve({ success: false, error: `yt-dlp exited with code ${code}` });
+
+        const availableOptions = [];
+
+        for (const res of resolutions) {
+            const matchingVideo = videoFormats.filter(f => f.height === res.height);
+            const matchingCombined = combinedFormats.filter(f => f.height === res.height);
+
+            if (matchingVideo.length > 0) {
+                matchingVideo.sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
+                const bestV = matchingVideo[0];
+                const vSize = bestV.filesize || bestV.filesize_approx || (parsed.duration ? Math.round(parsed.duration * ((bestV.tbr || (res.height >= 1080 ? 3500 : (res.height >= 720 ? 1800 : 800))) * 1000 / 8)) : 0);
+                const totalSize = vSize + aSize;
+                availableOptions.push({
+                    quality: res.quality,
+                    label: res.label,
+                    icon: res.icon,
+                    size: totalSize
+                });
+            } else if (matchingCombined.length > 0) {
+                matchingCombined.sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
+                const bestC = matchingCombined[0];
+                const totalSize = bestC.filesize || bestC.filesize_approx || (parsed.duration ? Math.round(parsed.duration * ((bestC.tbr || 1200) * 1000 / 8)) : 0);
+                availableOptions.push({
+                    quality: res.quality,
+                    label: res.label,
+                    icon: res.icon,
+                    size: totalSize
+                });
             }
-        });
-        
-        child.on('error', (err) => {
-            resolve({ success: false, error: err.message });
-        });
-    });
+        }
+
+        if (audioFormats.length > 0) {
+            availableOptions.push({
+                quality: 'audio',
+                label: 'MP3 Audio - High Quality',
+                icon: '🎵',
+                size: aSize
+            });
+        }
+
+        const hasSubtitles = (parsed.subtitles && Object.keys(parsed.subtitles).length > 0) ||
+                             (parsed.automatic_captions && Object.keys(parsed.automatic_captions).length > 0);
+
+        if (hasSubtitles) {
+            availableOptions.push({
+                quality: 'subtitles',
+                label: 'SRT Subtitles Only (English/Urdu/Hindi)',
+                icon: '📝',
+                size: 100 * 1024
+            });
+        }
+
+        return { success: true, title: parsed.title, options: availableOptions };
+    } catch (e) {
+        console.error('[Get Video Info] Error:', e);
+        return { success: false, error: e.message };
+    }
 }
 
 function setupNativeMessaging() {
@@ -1700,8 +1663,8 @@ ipcMain.handle('add-download', async (event, { url, savePath, numConnections, qu
         mainWindow.webContents.send('download-list-updated', downloads);
     }
 
-    // Fetch size asynchronously in the background
-    if (!url.startsWith('data:')) {
+    // Fetch size asynchronously in the background if not already resolved
+    if (!url.startsWith('data:') && !initialSize) {
         fetchMediaSizeHelper(url, quality, 0, { cookies, referer, userAgent }).then(res => {
             if (res && res.success && res.size > 0) {
                 const item = downloads.find(d => d.id === downloadId);
@@ -2031,7 +1994,8 @@ ipcMain.handle('fetch-playlist-metadata', async (event, url) => {
             '--dump-single-json',
             '--no-warnings'
         ];
-        dummy.appendRuntimeAndCookieArgs(args, url);
+        const primaryStrategy = (dummy.getFallbackStrategies(url) || [])[0] || {};
+        dummy.appendRuntimeAndCookieArgs(args, url, primaryStrategy);
         
         const spawnEnv = { ...process.env };
         const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
