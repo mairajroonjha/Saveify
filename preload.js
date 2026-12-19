@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('api', {
     startQueue: () => ipcRenderer.invoke('start-queue'),
     stopQueue: () => ipcRenderer.invoke('stop-queue'),
     checkEngines: () => ipcRenderer.invoke('check-engines'),
+    getYtdlpVersion: () => ipcRenderer.invoke('get-ytdlp-version'),
+    updateYtdlpEngine: () => ipcRenderer.invoke('update-ytdlp-engine'),
     convertMedia: (id, format) => ipcRenderer.invoke('convert-media', { id, format }),
     cancelConversion: (id) => ipcRenderer.invoke('cancel-conversion', id),
     fetchPlaylistMetadata: (url) => ipcRenderer.invoke('fetch-playlist-metadata', url),
@@ -106,5 +108,10 @@ contextBridge.exposeInMainWorld('api', {
         const subscription = (event, data) => callback(data);
         ipcRenderer.on('conversion-error', subscription);
         return () => ipcRenderer.removeListener('conversion-error', subscription);
+    },
+    onYtdlpUpdateProgress: (callback) => {
+        const subscription = (event, data) => callback(data);
+        ipcRenderer.on('ytdlp-update-progress', subscription);
+        return () => ipcRenderer.removeListener('ytdlp-update-progress', subscription);
     }
 });

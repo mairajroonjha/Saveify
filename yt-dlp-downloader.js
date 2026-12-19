@@ -25,7 +25,7 @@ class YtDlpDownloader extends EventEmitter {
         // 2. Resolve process resources directory bin folder
         const resourcesBin = process.resourcesPath ? path.join(process.resourcesPath, 'bin') : localDir;
 
-        // 3. Resolve user data directory bin folder (always writable)
+        // 3. Resolve user data directory bin folder (always writable for in-app yt-dlp updates)
         let userDir = localDir;
         try {
             const { app } = require('electron');
@@ -34,9 +34,17 @@ class YtDlpDownloader extends EventEmitter {
             }
         } catch (e) {}
 
-        // If binaries exist in localDir or resourcesBin, use that.
-        // Otherwise, fallback to writable user directory.
-        if (fs.existsSync(path.join(localDir, this.binName))) {
+        this.localDir = localDir;
+        this.resourcesBin = resourcesBin;
+        this.userDir = userDir;
+
+        const userBinPath = path.join(userDir, this.binName);
+        const hasUpdatedUserBin = fs.existsSync(userBinPath) && fs.statSync(userBinPath).size > 5 * 1024 * 1024;
+
+        // Prefer updated userDir binary when present; otherwise localDir / resourcesBin
+        if (hasUpdatedUserBin) {
+            this.binDir = userDir;
+        } else if (fs.existsSync(path.join(localDir, this.binName))) {
             this.binDir = localDir;
         } else if (fs.existsSync(path.join(resourcesBin, this.binName))) {
             this.binDir = resourcesBin;
@@ -51,6 +59,7 @@ class YtDlpDownloader extends EventEmitter {
         this.rateLimit = options.rateLimit || null; // in KB/s
         this.downloadSubtitles = options.downloadSubtitles || false;
         this.cookiesFile = options.cookiesFile || null;
+        this.cookiesHeader = options.cookies || null;
 
         try {
             const { app } = require('electron');
@@ -363,17 +372,40 @@ class YtDlpDownloader extends EventEmitter {
         console.log('ffmpeg and ffprobe successfully installed!');
     }
 
+    estimateFormatBytes(fmt, duration = 0, fallbackBitrateKbps = 0) {
+        if (!fmt) return 0;
+        let bytes = fmt.filesize || fmt.filesize_approx || 0;
+        if (!bytes && fmt.url) {
+            const clenMatch = String(fmt.url).match(/(?:[?&;/]|%3D)clen(?:=|%3D)(\d+)/i);
+            if (clenMatch && clenMatch[1]) {
+                bytes = parseInt(clenMatch[1], 10) || 0;
+            }
+        }
+        if (!bytes && duration) {
+            const rate = fmt.tbr || fmt.vbr || fmt.abr || fallbackBitrateKbps || 0;
+            if (rate > 0) {
+                bytes = Math.round(duration * (rate * 1000 / 8));
+            }
+        }
+        return bytes;
+    }
+
     calculateParsedSizes(parsed, qual) {
         let totalSize = parsed.filesize || parsed.filesize_approx || 0;
         let vSize = 0;
         let aSize = 0;
 
-        if (!totalSize && parsed.requested_formats && Array.isArray(parsed.requested_formats)) {
+        if (parsed.requested_formats && Array.isArray(parsed.requested_formats) && parsed.requested_formats.length > 0) {
+            let rfTotal = 0;
             for (const rf of parsed.requested_formats) {
-                const rfSize = rf.filesize || rf.filesize_approx || 0;
-                totalSize += rfSize;
-                if (rf.vcodec !== 'none') vSize += rfSize;
-                else if (rf.acodec !== 'none') aSize += rfSize;
+                const isVid = rf.vcodec && rf.vcodec !== 'none';
+                const rfSize = this.estimateFormatBytes(rf, parsed.duration, isVid ? 2000 : 128);
+                rfTotal += rfSize;
+                if (isVid) vSize += rfSize;
+                else if (rf.acodec && rf.acodec !== 'none') aSize += rfSize;
+            }
+            if (rfTotal > totalSize) {
+                totalSize = rfTotal;
             }
         }
 
@@ -388,11 +420,7 @@ class YtDlpDownloader extends EventEmitter {
                 audioFormats.sort((a, b) => (b.abr || 0) - (a.abr || 0));
                 const bestAudio = audioFormats[0];
                 if (bestAudio) {
-                    aSize = bestAudio.filesize || bestAudio.filesize_approx || 0;
-                    if (!aSize && parsed.duration) {
-                        const abr = bestAudio.abr || 192;
-                        aSize = Math.round(parsed.duration * (abr * 1000 / 8));
-                    }
+                    aSize = this.estimateFormatBytes(bestAudio, parsed.duration, 192);
                 }
                 if (!aSize && parsed.duration) {
                     aSize = Math.round(parsed.duration * (192 * 1000 / 8));
@@ -409,8 +437,8 @@ class YtDlpDownloader extends EventEmitter {
                 const bestVideo = matchingVideo[0] || videoFormats[0];
                 const bestAudio = audioFormats[0];
 
-                vSize = bestVideo ? (bestVideo.filesize || bestVideo.filesize_approx || (parsed.duration ? Math.round(parsed.duration * ((bestVideo.tbr || (targetHeight >= 1080 ? 3500 : (targetHeight >= 720 ? 1800 : 800))) * 1000 / 8)) : 0)) : 0;
-                aSize = bestAudio ? (bestAudio.filesize || bestAudio.filesize_approx || (parsed.duration ? Math.round(parsed.duration * ((bestAudio.abr || 128) * 1000 / 8)) : 0)) : 0;
+                vSize = this.estimateFormatBytes(bestVideo, parsed.duration, targetHeight >= 1080 ? 3500 : (targetHeight >= 720 ? 1800 : 800));
+                aSize = this.estimateFormatBytes(bestAudio, parsed.duration, 128);
                 totalSize = vSize + aSize;
             }
         }
@@ -422,10 +450,161 @@ class YtDlpDownloader extends EventEmitter {
         return { totalSize, videoSize: vSize, audioSize: aSize, title: parsed.title || parsed.fulltitle || 'video' };
     }
 
+    getEnvWithBins() {
+        const spawnEnv = { ...process.env };
+        const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
+        const dirs = [this.userDir, this.binDir, this.localDir, this.resourcesBin]
+            .filter((d, i, arr) => d && arr.indexOf(d) === i && fs.existsSync(d));
+        spawnEnv[pathKey] = `${dirs.join(path.delimiter)}${dirs.length ? path.delimiter : ''}${spawnEnv[pathKey] || ''}`;
+        return spawnEnv;
+    }
+
+    getInstalledVersion() {
+        try {
+            if (!fs.existsSync(this.binPath)) return null;
+            const { execFileSync } = require('child_process');
+            const out = execFileSync(this.binPath, ['--version'], {
+                env: this.getEnvWithBins(),
+                encoding: 'utf8',
+                timeout: 4000,
+                windowsHide: true
+            });
+            return (out || '').trim().split(/\s+/)[0] || null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    fetchJsonHttps(targetUrl) {
+        return new Promise((resolve, reject) => {
+            const urlObj = new URL(targetUrl);
+            const req = https.get({
+                hostname: urlObj.hostname,
+                path: urlObj.pathname + urlObj.search,
+                headers: {
+                    'User-Agent': 'Saveify-Updater/1.0',
+                    'Accept': 'application/vnd.github+json'
+                },
+                timeout: 10000
+            }, (res) => {
+                if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
+                    res.resume();
+                    this.fetchJsonHttps(res.headers.location).then(resolve, reject);
+                    return;
+                }
+                let body = '';
+                res.on('data', c => body += c);
+                res.on('end', () => {
+                    if (res.statusCode >= 200 && res.statusCode < 300) {
+                        try { resolve(JSON.parse(body)); } catch (e) { reject(e); }
+                    } else {
+                        reject(new Error(`HTTP ${res.statusCode}`));
+                    }
+                });
+            });
+            req.on('error', reject);
+            req.on('timeout', () => { req.destroy(); reject(new Error('Request timeout')); });
+        });
+    }
+
+    downloadBinaryToPath(downloadUrl, destPath, onProgress) {
+        return new Promise((resolve, reject) => {
+            const follow = (u, redirects = 0) => {
+                if (redirects > 6) { reject(new Error('Too many redirects')); return; }
+                https.get(u, { headers: { 'User-Agent': 'Saveify-Updater/1.0' }, timeout: 20000 }, (res) => {
+                    if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+                        res.resume();
+                        follow(res.headers.location, redirects + 1);
+                        return;
+                    }
+                    if (res.statusCode !== 200) {
+                        res.resume();
+                        reject(new Error(`HTTP ${res.statusCode}`));
+                        return;
+                    }
+                    const total = parseInt(res.headers['content-length'], 10) || 24000000;
+                    let downloaded = 0;
+                    const tmpPath = `${destPath}.tmp`;
+                    const file = fs.createWriteStream(tmpPath);
+
+                    res.on('data', (chunk) => {
+                        downloaded += chunk.length;
+                        file.write(chunk);
+                        if (typeof onProgress === 'function') {
+                            onProgress({ downloaded, total, percent: Math.min(99, Math.round((downloaded / total) * 100)) });
+                        }
+                    });
+                    res.on('end', () => file.end());
+                    file.on('finish', () => {
+                        try {
+                            if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
+                            fs.renameSync(tmpPath, destPath);
+                            if (process.platform !== 'win32') fs.chmodSync(destPath, 0o755);
+                            if (typeof onProgress === 'function') {
+                                onProgress({ downloaded: total, total, percent: 100 });
+                            }
+                            resolve(destPath);
+                        } catch (e) {
+                            reject(e);
+                        }
+                    });
+                    file.on('error', (err) => {
+                        try { fs.unlinkSync(tmpPath); } catch (_) {}
+                        reject(err);
+                    });
+                    res.on('error', (err) => {
+                        file.end();
+                        try { fs.unlinkSync(tmpPath); } catch (_) {}
+                        reject(err);
+                    });
+                }).on('error', reject);
+            };
+            follow(downloadUrl);
+        });
+    }
+
+    async checkAndUpdateEngine(onProgress) {
+        const currentVersion = this.getInstalledVersion();
+        const release = await this.fetchJsonHttps('https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest');
+        const latestVersion = (release && release.tag_name) ? String(release.tag_name).trim() : null;
+        if (!latestVersion) {
+            throw new Error('Could not determine latest yt-dlp version');
+        }
+
+        if (currentVersion && currentVersion === latestVersion && fs.existsSync(this.binPath)) {
+            return { success: true, updated: false, currentVersion, latestVersion };
+        }
+
+        if (!fs.existsSync(this.userDir)) {
+            fs.mkdirSync(this.userDir, { recursive: true });
+        }
+
+        const isWin = process.platform === 'win32';
+        const isMac = process.platform === 'darwin';
+        const assetName = isWin ? 'yt-dlp.exe' : (isMac ? 'yt-dlp_macos' : 'yt-dlp');
+        const downloadUrl = `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${assetName}`;
+        const targetPath = path.join(this.userDir, this.binName);
+
+        await this.downloadBinaryToPath(downloadUrl, targetPath, onProgress);
+
+        this.binDir = this.userDir;
+        this.binPath = targetPath;
+        const verifiedVersion = this.getInstalledVersion() || latestVersion;
+
+        return {
+            success: true,
+            updated: true,
+            previousVersion: currentVersion,
+            currentVersion: verifiedVersion,
+            latestVersion
+        };
+    }
+
     async getFormatSizes() {
         try {
             await this.ensureBinary();
-            const parsed = await this.fetchRawFormatsJson(this.url);
+            const selector = this.getFormatSelector(this.quality);
+            const parsed = await this.fetchRawFormatsJson(this.url, selector);
             const sizes = this.calculateParsedSizes(parsed, this.quality);
             return { videoSize: sizes.videoSize, audioSize: sizes.audioSize, totalSize: sizes.totalSize };
         } catch (e) {
@@ -435,17 +614,41 @@ class YtDlpDownloader extends EventEmitter {
     }
 
     hasAuthYouTubeCookies() {
+        const authRe = /^(SID|__Secure-1PSID|__Secure-3PSID|SAPISID|LOGIN_INFO)$/;
+        if (this.cookiesHeader && /(?:^|;\s*)(SID|__Secure-1PSID|__Secure-3PSID|SAPISID|LOGIN_INFO)=/.test(this.cookiesHeader)) {
+            return true;
+        }
         try {
             if (!this.cookiesFile || !fs.existsSync(this.cookiesFile)) return false;
             const lines = fs.readFileSync(this.cookiesFile, 'utf8').split(/\r?\n/);
             return lines.some(l => {
                 if (!l || l.startsWith('#')) return false;
                 const cols = l.split('\t');
-                return cols.length >= 7 && /^(SID|__Secure-1PSID|__Secure-3PSID|SAPISID|LOGIN_INFO)$/.test(cols[5]);
+                return cols.length >= 7 && authRe.test(cols[5]);
             });
         } catch (_) {
             return false;
         }
+    }
+
+    hasDenoRuntime() {
+        if (typeof this._hasDeno === 'boolean') return this._hasDeno;
+        const denoName = process.platform === 'win32' ? 'deno.exe' : 'deno';
+        const candidates = [this.userDir, this.binDir, this.localDir, this.resourcesBin].filter(Boolean);
+        for (const dir of candidates) {
+            if (fs.existsSync(path.join(dir, denoName))) {
+                this._hasDeno = true;
+                return true;
+            }
+        }
+        try {
+            const { execFileSync } = require('child_process');
+            execFileSync(process.platform === 'win32' ? 'where' : 'which', ['deno'], { stdio: 'ignore', timeout: 1500 });
+            this._hasDeno = true;
+        } catch (_) {
+            this._hasDeno = false;
+        }
+        return this._hasDeno;
     }
 
     hasNodeRuntime() {
@@ -460,53 +663,134 @@ class YtDlpDownloader extends EventEmitter {
         return this._hasNode;
     }
 
+    hasJsRuntime() {
+        return this.hasDenoRuntime() || this.hasNodeRuntime();
+    }
+
+    createTempCookieFile(targetUrl) {
+        try {
+            const os = require('os');
+            const map = new Map();
+
+            if (this.cookiesFile && fs.existsSync(this.cookiesFile)) {
+                const lines = fs.readFileSync(this.cookiesFile, 'utf8').split(/\r?\n/);
+                for (const l of lines) {
+                    if (!l || l.startsWith('#')) continue;
+                    const cols = l.split('\t');
+                    if (cols.length >= 7) {
+                        map.set(`${cols[0]}|${cols[2]}|${cols[5]}`, l);
+                    }
+                }
+            }
+
+            if (this.cookiesHeader && typeof this.cookiesHeader === 'string' && this.cookiesHeader.includes('=')) {
+                let domain = '.youtube.com';
+                try {
+                    const host = new URL(targetUrl).hostname.toLowerCase();
+                    const parts = host.split('.');
+                    domain = parts.length >= 2 ? `.${parts.slice(-2).join('.')}` : `.${host}`;
+                } catch (_) {}
+                const expiry = Math.floor(Date.now() / 1000) + 86400 * 30;
+                for (const pair of this.cookiesHeader.split(';')) {
+                    const eq = pair.indexOf('=');
+                    if (eq <= 0) continue;
+                    const name = pair.slice(0, eq).trim();
+                    const val = pair.slice(eq + 1).trim().replace(/[\r\n\t]/g, '');
+                    if (!name) continue;
+                    const line = `${domain}\tTRUE\t/\tTRUE\t${expiry}\t${name}\t${val}`;
+                    map.set(`${domain}|/|${name}`, line);
+                }
+            }
+
+            if (map.size === 0) return null;
+
+            const tmpFile = path.join(os.tmpdir(), `saveify_ck_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.txt`);
+            const content = ['# Netscape HTTP Cookie File', ...map.values()].join('\n') + '\n';
+            fs.writeFileSync(tmpFile, content, 'utf8');
+            return tmpFile;
+        } catch (e) {
+            console.warn('[YtDlpDownloader] Failed to create temp cookie file:', e.message);
+            return null;
+        }
+    }
+
+    cleanupTempFile(filePath) {
+        if (!filePath) return;
+        try {
+            if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        } catch (_) {}
+    }
+
+    getFormatSelector(qual) {
+        if (qual === 'subtitles') return null;
+        if (qual === 'audio' || qual === 'mp3_320' || qual === 'mp3_192' || qual === 'm4a' || qual === 'wav') {
+            return 'bestaudio/best';
+        }
+        const heightMap = {
+            '2160p': 2160,
+            '1440p': 1440,
+            '1080p': 1080,
+            '720p': 720,
+            '480p': 480,
+            '360p': 360,
+            '240p': 240,
+            '144p': 144
+        };
+        const h = heightMap[qual];
+        if (h) {
+            return `bestvideo[height<=${h}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=${h}]+bestaudio/best[height<=${h}]/best`;
+        }
+        return 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/bestvideo/best';
+    }
+
     getFallbackStrategies(targetUrl) {
-        const hasCookiesFile = !!(this.cookiesFile && fs.existsSync(this.cookiesFile));
+        const hasCookies = !!(this.cookiesHeader || (this.cookiesFile && fs.existsSync(this.cookiesFile)));
         if (this.isYouTubeUrl(targetUrl)) {
-            const hasNode = this.hasNodeRuntime();
+            const hasRuntime = this.hasJsRuntime();
             const hasAuthCookies = this.hasAuthYouTubeCookies();
             const strategies = [];
 
-            if (hasAuthCookies && hasNode) {
+            if (hasAuthCookies && hasRuntime) {
                 strategies.push({ useJsRuntime: true, allowDefaultClients: true });
                 strategies.push({ skipCookies: true, clientOverride: 'visionos,tv' });
                 strategies.push({ useJsRuntime: true, skipCookies: true, allowDefaultClients: true });
             } else {
                 strategies.push({ skipCookies: true, clientOverride: 'visionos,tv' });
-                if (hasCookiesFile) {
+                if (hasCookies) {
                     strategies.push({ clientOverride: 'visionos,tv' });
                 }
-                if (hasNode) {
+                if (hasRuntime) {
                     strategies.push({ useJsRuntime: true, allowDefaultClients: true });
                 }
             }
 
             if (this.hasFirefoxProfile()) {
-                strategies.push({ cookiesFromBrowser: 'firefox', useJsRuntime: hasNode, allowDefaultClients: true });
+                strategies.push({ cookiesFromBrowser: 'firefox', useJsRuntime: hasRuntime, allowDefaultClients: true });
             }
             return strategies;
         }
 
-        return hasCookiesFile ? [{}, { skipCookies: true }] : [{}];
+        return hasCookies ? [{}, { skipCookies: true }] : [{}];
     }
 
-    async fetchRawFormatsJson(urlToProbe) {
+    async fetchRawFormatsJson(urlToProbe, formatSelector = null) {
         await this.ensureBinary();
         const targetUrl = urlToProbe || this.url;
         const strategies = this.getFallbackStrategies(targetUrl);
-
-        const spawnEnv = { ...process.env };
-        const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
-        spawnEnv[pathKey] = `${this.binDir}${path.delimiter}${spawnEnv[pathKey] || ''}`;
+        const spawnEnv = this.getEnvWithBins();
 
         const runProbeAttempt = (attemptIndex) => new Promise((resolve, reject) => {
             const args = [
                 targetUrl,
                 '--dump-single-json',
                 '--no-warnings',
+                '--no-playlist',
                 '-J'
             ];
-            this.appendRuntimeAndCookieArgs(args, targetUrl, strategies[attemptIndex] || {});
+            if (formatSelector) {
+                args.push('-f', formatSelector);
+            }
+            const tempCookieFile = this.appendRuntimeAndCookieArgs(args, targetUrl, strategies[attemptIndex] || {});
 
             console.log(`[YtDlpDownloader] Probing video info (attempt ${attemptIndex + 1}/${strategies.length}) for:`, targetUrl);
             const child = spawn(this.binPath, args, { env: spawnEnv });
@@ -523,6 +807,7 @@ class YtDlpDownloader extends EventEmitter {
             });
 
             child.on('close', (code) => {
+                this.cleanupTempFile(tempCookieFile);
                 if (code === 0 && stdoutData.trim()) {
                     try {
                         const parsed = JSON.parse(stdoutData);
@@ -542,7 +827,10 @@ class YtDlpDownloader extends EventEmitter {
                 }
             });
 
-            child.on('error', (err) => reject(err));
+            child.on('error', (err) => {
+                this.cleanupTempFile(tempCookieFile);
+                reject(err);
+            });
         });
 
         return runProbeAttempt(0);
@@ -551,7 +839,8 @@ class YtDlpDownloader extends EventEmitter {
     async getInfo(urlToProbe, targetQuality = null) {
         const targetUrl = urlToProbe || this.url;
         const qual = targetQuality || this.quality;
-        const parsed = await this.fetchRawFormatsJson(targetUrl);
+        const selector = this.getFormatSelector(qual);
+        const parsed = await this.fetchRawFormatsJson(targetUrl, selector);
         const sizes = this.calculateParsedSizes(parsed, qual);
         return {
             filesize: sizes.totalSize,
@@ -581,14 +870,18 @@ class YtDlpDownloader extends EventEmitter {
     }
 
     appendRuntimeAndCookieArgs(args, targetUrl = this.url, opts = {}) {
+        let tempCookiePath = null;
         if (opts.cookiesFromBrowser) {
             args.push('--cookies-from-browser', opts.cookiesFromBrowser);
-        } else if (!opts.skipCookies && this.cookiesFile && fs.existsSync(this.cookiesFile)) {
-            args.push('--cookies', this.cookiesFile);
+        } else if (!opts.skipCookies) {
+            tempCookiePath = this.createTempCookieFile(targetUrl);
+            if (tempCookiePath) {
+                args.push('--cookies', tempCookiePath);
+            }
         }
 
         if (this.isYouTubeUrl(targetUrl)) {
-            if (opts.useJsRuntime && this.hasNodeRuntime()) {
+            if (opts.useJsRuntime && !this.hasDenoRuntime() && this.hasNodeRuntime()) {
                 args.push('--js-runtimes', 'node');
             }
             if (opts.clientOverride) {
@@ -597,6 +890,7 @@ class YtDlpDownloader extends EventEmitter {
                 args.push('--extractor-args', 'youtube:player_client=visionos,tv');
             }
         }
+        return tempCookiePath;
     }
 
     buildDownloadArgs(opts = {}) {
@@ -610,32 +904,17 @@ class YtDlpDownloader extends EventEmitter {
                 '--convert-subs', 'srt',
                 '--sub-langs', 'en,ur,hi'
             );
-        } else if (this.quality === 'audio') {
+        } else if (this.quality === 'audio' || this.quality === 'mp3_320' || this.quality === 'mp3_192' || this.quality === 'm4a' || this.quality === 'wav') {
+            const audioFmt = (this.quality === 'm4a' || this.quality === 'wav') ? this.quality : 'mp3';
+            const audioQual = this.quality === 'mp3_192' ? '192K' : '0';
             args.push(
                 '-f', 'bestaudio/best',
                 '--extract-audio',
-                '--audio-format', 'mp3',
-                '--audio-quality', '0'
+                '--audio-format', audioFmt,
+                '--audio-quality', audioQual
             );
-        } else if (this.quality === '2160p') {
-            args.push('-f', 'bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best', '--merge-output-format', 'mp4');
-        } else if (this.quality === '1440p') {
-            args.push('-f', 'bestvideo[height<=1440][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best', '--merge-output-format', 'mp4');
-        } else if (this.quality === '1080p') {
-            args.push('-f', 'bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best', '--merge-output-format', 'mp4');
-        } else if (this.quality === '720p') {
-            args.push('-f', 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best', '--merge-output-format', 'mp4');
-        } else if (this.quality === '480p') {
-            args.push('-f', 'bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best[height<=480]/best', '--merge-output-format', 'mp4');
-        } else if (this.quality === '360p') {
-            args.push('-f', 'bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=360]+bestaudio/best[height<=360]/best', '--merge-output-format', 'mp4');
-        } else if (this.quality === '240p') {
-            args.push('-f', 'bestvideo[height<=240][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=240]+bestaudio/best[height<=240]/best', '--merge-output-format', 'mp4');
-        } else if (this.quality === '144p') {
-            args.push('-f', 'bestvideo[height<=144][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=144]+bestaudio/best[height<=144]/best', '--merge-output-format', 'mp4');
         } else {
-            // Default: prefer native mp4+m4a with safe merged/single-stream fallbacks
-            args.push('-f', 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/bestvideo/best', '--merge-output-format', 'mp4');
+            args.push('-f', this.getFormatSelector(this.quality), '--merge-output-format', 'mp4');
         }
 
         if (this.quality !== 'subtitles' && this.downloadSubtitles) {
@@ -663,7 +942,7 @@ class YtDlpDownloader extends EventEmitter {
             '--no-check-certificates'
         );
 
-        this.appendRuntimeAndCookieArgs(args, this.url, opts);
+        const tempCookieFile = this.appendRuntimeAndCookieArgs(args, this.url, opts);
 
         if (!this.isYouTubeUrl(this.url)) {
             args.push('--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
@@ -685,7 +964,7 @@ class YtDlpDownloader extends EventEmitter {
             args.push('--limit-rate', `${this.rateLimit}K`);
         }
 
-        return args;
+        return { args, tempCookieFile };
     }
 
     async start(resume = false) {
@@ -710,16 +989,12 @@ class YtDlpDownloader extends EventEmitter {
             this.status = 'downloading';
             this.emit('status', this.status);
 
-            // Inject binDir into PATH so that yt-dlp can locate ffmpeg and ffprobe natively
-            const spawnEnv = { ...process.env };
-            const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
-            spawnEnv[pathKey] = `${this.binDir}${path.delimiter}${spawnEnv[pathKey] || ''}`;
-
+            const spawnEnv = this.getEnvWithBins();
             const fallbackStrategies = this.getFallbackStrategies(this.url);
 
             const runAttempt = (attemptIndex) => {
                 if (this.isKilled) return;
-                const args = this.buildDownloadArgs(fallbackStrategies[attemptIndex] || {});
+                const { args, tempCookieFile } = this.buildDownloadArgs(fallbackStrategies[attemptIndex] || {});
                 console.log(`Spawning yt-dlp (attempt ${attemptIndex + 1}/${fallbackStrategies.length}):`, this.binPath, args.join(' '));
                 this.childProcess = spawn(this.binPath, args, { env: spawnEnv });
                 let lastStderrError = '';
@@ -741,7 +1016,20 @@ class YtDlpDownloader extends EventEmitter {
                     }
                 });
 
+                this.childProcess.on('error', (err) => {
+                    this.cleanupTempFile(tempCookieFile);
+                    if (this.isKilled) return;
+                    if (attemptIndex + 1 < fallbackStrategies.length) {
+                        runAttempt(attemptIndex + 1);
+                    } else {
+                        this.status = 'failed';
+                        this.emit('status', this.status);
+                        this.emit('error', err);
+                    }
+                });
+
                 this.childProcess.on('close', (code) => {
+                    this.cleanupTempFile(tempCookieFile);
                     if (this.isKilled) return;
 
                     // Check if final path exists, if not, fall back to initialSavePath or scan for alternative extensions

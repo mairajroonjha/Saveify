@@ -33,6 +33,8 @@
     let fetchedSizeBytes = 0;
     let cleanFilename = '';
     let isStream = false;
+    let detectedEngine = grabEngine || '';
+    let sizeProbePromise = null;
 
     // Load configurations
     try {
@@ -244,11 +246,25 @@
         const savePath = inputSavePath.value.trim();
         if (!savePath) return;
 
+        // Ensure pre-download size detection completes before starting download
+        if (!fetchedSizeBytes && sizeProbePromise) {
+            btnAddStart.disabled = true;
+            btnAddLater.disabled = true;
+            const prevBtnText = btnAddStart.innerHTML;
+            btnAddStart.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Detecting size...';
+            try {
+                await Promise.race([sizeProbePromise, new Promise(r => setTimeout(r, 12000))]);
+            } catch (_) {}
+            btnAddStart.innerHTML = prevBtnText;
+        }
+
+        const finalSavePath = inputSavePath.value.trim() || savePath;
+
         // Remember Category path if checked
         if (chkRememberPath.checked) {
             const cat = selectCategory.value;
-            const lastSlash = Math.max(savePath.lastIndexOf('\\'), savePath.lastIndexOf('/'));
-            const dir = lastSlash > -1 ? savePath.substring(0, lastSlash) : '';
+            const lastSlash = Math.max(finalSavePath.lastIndexOf('\\'), finalSavePath.lastIndexOf('/'));
+            const dir = lastSlash > -1 ? finalSavePath.substring(0, lastSlash) : '';
             if (dir && defaultCategoryPaths[cat] !== dir) {
                 try {
                     // Update main settings
@@ -276,13 +292,13 @@
             
             await window.api.addDownload(
                 grabUrl,
-                savePath,
+                finalSavePath,
                 threads,
                 selectedQual,
                 downloadLater,
                 grabReferer,
                 grabUserAgent,
-                grabEngine,
+                detectedEngine || grabEngine,
                 false, // silent
                 sub,
                 grabCookies,
@@ -330,54 +346,63 @@
     }
 
     async function checkAndFetchMediaSize(url, targetQual = null) {
+        fetchedSizeBytes = 0;
         if (sideFileSize) {
             sideFileSize.innerHTML = `<span class="skeleton skeleton-badge" style="width:75px; height:18px;"></span>`;
         }
         
         const qual = targetQual || (selectMediaQuality ? selectMediaQuality.value : grabQuality);
-        try {
-            const res = await window.api.fetchMediaSize(url, qual, { cookies: grabCookies, referer: grabReferer, userAgent: grabUserAgent });
-            if (res && res.success && res.size > 0) {
-                fetchedSizeBytes = res.size;
-                currentSizeText = formatBytes(res.size);
-                updateSidePanel(selectCategory.value, currentSizeText);
-                
-                // If title was fetched, update save path filename
-                if (res.title && res.title !== 'download' && !res.title.startsWith('Error')) {
-                    let newCleanName = '';
-                    if (isStream) {
-                        const ext = grabQuality === 'audio' ? 'mp3' : 'mp4';
-                        newCleanName = sanitizeFilename(res.title) + '.' + ext;
-                    } else {
-                        const fetchedExt = getFileExtension(res.title);
-                        if (fetchedExt) {
-                            newCleanName = sanitizeFilename(res.title);
+        const run = async () => {
+            try {
+                const res = await window.api.fetchMediaSize(url, qual, { cookies: grabCookies, referer: grabReferer, userAgent: grabUserAgent });
+                if (res && res.engine) {
+                    detectedEngine = res.engine;
+                    if (res.engine === 'ytdlp') isStream = true;
+                }
+                if (res && res.success && res.size > 0) {
+                    fetchedSizeBytes = res.size;
+                    currentSizeText = formatBytes(res.size);
+                    updateSidePanel(selectCategory.value, currentSizeText);
+                    
+                    // If title was fetched, update save path filename
+                    if (res.title && res.title !== 'download' && !res.title.startsWith('Error')) {
+                        let newCleanName = '';
+                        if (isStream) {
+                            const ext = (qual === 'audio' || qual === 'mp3_320' || qual === 'mp3_192') ? 'mp3' : (qual === 'm4a' || qual === 'wav' ? qual : 'mp4');
+                            newCleanName = sanitizeFilename(res.title) + '.' + ext;
                         } else {
-                            const currentExt = getFileExtension(cleanFilename);
-                            newCleanName = sanitizeFilename(res.title) + (currentExt ? '.' + currentExt : '');
+                            const fetchedExt = getFileExtension(res.title);
+                            if (fetchedExt) {
+                                newCleanName = sanitizeFilename(res.title);
+                            } else {
+                                const currentExt = getFileExtension(cleanFilename);
+                                newCleanName = sanitizeFilename(res.title) + (currentExt ? '.' + currentExt : '');
+                            }
+                        }
+
+                        if (newCleanName) {
+                            cleanFilename = newCleanName;
+                            const newCat = detectCategory(cleanFilename);
+                            selectCategory.value = newCat;
+                            updateCategoryUI(newCat);
+
+                            const savePathVal = inputSavePath.value;
+                            const lastSlash = Math.max(savePathVal.lastIndexOf('\\'), savePathVal.lastIndexOf('/'));
+                            const dir = lastSlash > -1 ? savePathVal.substring(0, lastSlash) : (defaultCategoryPaths[newCat] || '');
+                            inputSavePath.value = dir ? `${dir}\\${cleanFilename}` : cleanFilename;
                         }
                     }
-
-                    if (newCleanName) {
-                        cleanFilename = newCleanName;
-                        const newCat = detectCategory(cleanFilename);
-                        selectCategory.value = newCat;
-                        updateCategoryUI(newCat);
-
-                        const savePathVal = inputSavePath.value;
-                        const lastSlash = Math.max(savePathVal.lastIndexOf('\\'), savePathVal.lastIndexOf('/'));
-                        const dir = lastSlash > -1 ? savePathVal.substring(0, lastSlash) : (defaultCategoryPaths[newCat] || '');
-                        inputSavePath.value = dir ? `${dir}\\${cleanFilename}` : cleanFilename;
-                    }
+                } else {
+                    currentSizeText = isStream ? "Unknown" : "Unknown";
+                    updateSidePanel(selectCategory.value, currentSizeText);
                 }
-            } else {
-                currentSizeText = isStream ? "Calculating..." : "Unknown";
+            } catch (e) {
+                currentSizeText = "Unknown";
                 updateSidePanel(selectCategory.value, currentSizeText);
             }
-        } catch (e) {
-            currentSizeText = isStream ? "Calculating..." : "Unknown";
-            updateSidePanel(selectCategory.value, currentSizeText);
-        }
+        };
+        sizeProbePromise = run();
+        return sizeProbePromise;
     }
 
 

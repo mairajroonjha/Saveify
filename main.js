@@ -840,6 +840,8 @@ function saveSyncedBrowserCookies(netscapeCookies) {
             ? fs.readFileSync(cookieFile, 'utf8').split(/\r?\n/).filter(l => l && !l.startsWith('#'))
             : [];
         const newLines = netscapeCookies.split(/\r?\n/).filter(l => l && !l.startsWith('#'));
+        const isYtAuthLine = (cols) => cols.length >= 7 && cols[0].includes('youtube.com') && /^(SID|__Secure-1PSID|__Secure-3PSID|SAPISID|LOGIN_INFO)$/.test(cols[5]);
+        const newHasYtAuth = newLines.some(l => isYtAuthLine(l.split('\t')));
         const map = new Map();
         for (const l of existingLines) {
             const cols = l.split('\t');
@@ -847,7 +849,12 @@ function saveSyncedBrowserCookies(netscapeCookies) {
         }
         for (const l of newLines) {
             const cols = l.split('\t');
-            if (cols.length >= 7) map.set(`${cols[0]}|${cols[2]}|${cols[5]}`, l);
+            if (cols.length < 7) continue;
+            // Preserve existing authenticated YouTube session cookies if incoming batch is logged-out
+            if (!newHasYtAuth && cols[0].includes('youtube.com') && map.has(`${cols[0]}|${cols[2]}|${cols[5]}`)) {
+                continue;
+            }
+            map.set(`${cols[0]}|${cols[2]}|${cols[5]}`, l);
         }
         const merged = ['# Netscape HTTP Cookie File', ...map.values()].join('\n') + '\n';
         fs.writeFileSync(cookieFile, merged, 'utf8');
@@ -889,6 +896,13 @@ function handleIpcRequest(request, socket) {
             socket.write(JSON.stringify({ error: 'URL missing' }));
             socket.end();
         }
+        } else if (request.action === 'sync-cookies') {
+        const payload = request.payload || request;
+        if (payload && payload.netscapeCookies) {
+            saveSyncedBrowserCookies(payload.netscapeCookies);
+        }
+        socket.write(JSON.stringify({ status: 'ok' }));
+        socket.end();
     } else {
         socket.write(JSON.stringify({ error: 'Unknown action' }));
         socket.end();
@@ -935,7 +949,7 @@ async function fetchVideoFormatsAndSizes(url) {
             if (matchingVideo.length > 0) {
                 matchingVideo.sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
                 const bestV = matchingVideo[0];
-                const vSize = bestV.filesize || bestV.filesize_approx || (parsed.duration ? Math.round(parsed.duration * ((bestV.tbr || (res.height >= 1080 ? 3500 : (res.height >= 720 ? 1800 : 800))) * 1000 / 8)) : 0);
+                const vSize = dummy.estimateFormatBytes(bestV, parsed.duration, res.height >= 1080 ? 3500 : (res.height >= 720 ? 1800 : 800));
                 const totalSize = vSize + aSize;
                 availableOptions.push({
                     quality: res.quality,
@@ -946,7 +960,7 @@ async function fetchVideoFormatsAndSizes(url) {
             } else if (matchingCombined.length > 0) {
                 matchingCombined.sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
                 const bestC = matchingCombined[0];
-                const totalSize = bestC.filesize || bestC.filesize_approx || (parsed.duration ? Math.round(parsed.duration * ((bestC.tbr || 1200) * 1000 / 8)) : 0);
+                const totalSize = dummy.estimateFormatBytes(bestC, parsed.duration, 1200);
                 availableOptions.push({
                     quality: res.quality,
                     label: res.label,
@@ -1206,6 +1220,25 @@ if (!gotTheLock) {
         if (settings.queueEnabled) {
             processQueue();
         }
+
+        // Silent background yt-dlp engine update check (at most once per 12h)
+        setTimeout(async () => {
+            try {
+                const now = Date.now();
+                const lastCheck = settings.lastYtdlpUpdateCheck || 0;
+                if (now - lastCheck < 12 * 60 * 60 * 1000) return;
+                settings.lastYtdlpUpdateCheck = now;
+                settingsManager.save(settings);
+                const updater = new YtDlpDownloader('dummy-url', 'dummy-path');
+                const res = await updater.checkAndUpdateEngine();
+                if (res && res.updated) {
+                    console.log(`[Engine Auto-Update] yt-dlp updated to ${res.currentVersion}`);
+                    broadcast('ytdlp-update-progress', { status: 'updated', version: res.currentVersion, percent: 100 });
+                }
+            } catch (err) {
+                console.warn('[Engine Auto-Update] Background check skipped:', err.message);
+            }
+        }, 12000);
 
         app.on('activate', () => {
             if (mainWindow) {
@@ -1890,6 +1923,37 @@ ipcMain.handle('check-engines', async () => {
     });
 });
 
+ipcMain.handle('get-ytdlp-version', async () => {
+    try {
+        const downloader = new YtDlpDownloader('dummy-url', 'dummy-path');
+        return { success: true, version: downloader.getInstalledVersion() || 'Unknown' };
+    } catch (e) {
+        return { success: false, version: 'Unknown', error: e.message };
+    }
+});
+
+ipcMain.handle('update-ytdlp-engine', async () => {
+    try {
+        const downloader = new YtDlpDownloader('dummy-url', 'dummy-path');
+        const res = await downloader.checkAndUpdateEngine((prog) => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send('ytdlp-update-progress', { status: 'downloading', ...prog });
+            }
+        });
+        settings.lastYtdlpUpdateCheck = Date.now();
+        settingsManager.save(settings);
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('ytdlp-update-progress', { status: res.updated ? 'updated' : 'latest', version: res.currentVersion, percent: 100 });
+        }
+        return res;
+    } catch (e) {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('ytdlp-update-progress', { status: 'error', error: e.message });
+        }
+        return { success: false, error: e.message };
+    }
+});
+
 // 12. Convert Media
 ipcMain.handle('convert-media', async (event, { id, format }) => {
     const download = downloads.find(d => d.id === id);
@@ -2085,11 +2149,11 @@ async function fetchMediaSizeHelper(url, quality, depth = 0, options = {}) {
     }
 
     if (isStreamUrl(url)) {
-        const dummy = new YtDlpDownloader(url, 'dummy-path', { quality: quality });
+        const dummy = new YtDlpDownloader(url, 'dummy-path', { quality: quality, cookies: options.cookies, referer: options.referer });
         return new Promise((resolve) => {
             dummy.getInfo(url, quality).then(info => {
                 const calculatedSize = info ? (info.filesize || info.filesize_approx || 0) : 0;
-                resolve({ success: true, size: calculatedSize, title: (info && info.title) ? info.title : 'video' });
+                resolve({ success: true, size: calculatedSize, title: (info && info.title) ? info.title : 'video', engine: 'ytdlp' });
             }).catch((err) => {
                 console.error('[fetchMediaSizeHelper] Stream probe failed:', err);
                 resolve({ success: false, size: 0 });
@@ -2159,6 +2223,19 @@ async function fetchMediaSizeHelper(url, quality, depth = 0, options = {}) {
                         const titleMatch = htmlData.match(/<title>(.*?)<\/title>/i);
                         if (titleMatch && titleMatch[1]) {
                             title = titleMatch[1].trim();
+                        }
+                        // Fallback: generic video/media pages may still be extractable by yt-dlp
+                        if (depth === 0 && !parsedUrl.pathname.toLowerCase().endsWith('.html') && !parsedUrl.hostname.includes('google.com')) {
+                            const probe = new YtDlpDownloader(url, 'dummy-path', { quality: quality, cookies: options.cookies, referer: options.referer });
+                            probe.getInfo(url, quality).then(info => {
+                                const calculatedSize = info ? (info.filesize || info.filesize_approx || 0) : 0;
+                                if (calculatedSize > 0) {
+                                    resolve({ success: true, size: calculatedSize, title: (info && info.title) ? info.title : title, engine: 'ytdlp' });
+                                } else {
+                                    resolve({ success: true, size: 0, title });
+                                }
+                            }).catch(() => resolve({ success: true, size: 0, title }));
+                            return;
                         }
                         resolve({ success: true, size: 0, title });
                     });
@@ -2367,7 +2444,8 @@ async function startDownload(download, isResume = false) {
             rateLimit: rateLimit,
             totalSize: download.totalSize,
             downloaded: download.downloaded,
-            downloadSubtitles: download.downloadSubtitles
+            downloadSubtitles: download.downloadSubtitles,
+            cookies: download.cookies
         });
     } else {
         engine = new DownloadEngine(download.url, download.savePath, {

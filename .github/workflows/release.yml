@@ -34,11 +34,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path bin | Out-Null
           Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "bin/yt-dlp.exe"
+          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile "bin/deno.zip"
           Invoke-WebRequest -Uri "https://github.com/ffbinaries/ffbinaries-prebuilt/releases/download/v4.4.1/ffmpeg-4.4.1-win-64.zip" -OutFile "bin/ffmpeg.zip"
           Invoke-WebRequest -Uri "https://github.com/ffbinaries/ffbinaries-prebuilt/releases/download/v4.4.1/ffprobe-4.4.1-win-64.zip" -OutFile "bin/ffprobe.zip"
+          Expand-Archive -Path "bin/deno.zip" -DestinationPath "bin" -Force
           Expand-Archive -Path "bin/ffmpeg.zip" -DestinationPath "bin" -Force
           Expand-Archive -Path "bin/ffprobe.zip" -DestinationPath "bin" -Force
-          Remove-Item -Force "bin/ffmpeg.zip", "bin/ffprobe.zip"
+          Remove-Item -Force "bin/deno.zip", "bin/ffmpeg.zip", "bin/ffprobe.zip"
 
       - name: Build Windows Installer
         env:

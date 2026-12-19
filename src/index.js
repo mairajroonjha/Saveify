@@ -12,6 +12,8 @@ let grabbedReferer = null;
 let grabbedUserAgent = null;
 let grabbedEngine = null;
 let appSettings = null;
+let fetchedSizeBytes = 0;
+let sizeProbePromise = null;
 
 const defaultCategories = [
     { id: 'compressed', name: 'Compressed', icon: 'fa-file-zipper' },
@@ -1344,8 +1346,20 @@ function setupEventListeners() {
     // Start download immediately
     btnAddStart.addEventListener('click', async () => {
         const url = inputUrl.value.trim();
-        const savePath = inputSavePath.value.trim();
+        let savePath = inputSavePath.value.trim();
         const threads = parseInt(selectThreads.value, 10);
+
+        if (!isPlaylistActive && url && !fetchedSizeBytes && sizeProbePromise) {
+            btnAddStart.disabled = true;
+            const prevHtml = btnAddStart.innerHTML;
+            btnAddStart.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Detecting size...';
+            try {
+                await Promise.race([sizeProbePromise, new Promise(r => setTimeout(r, 12000))]);
+            } catch (_) {}
+            btnAddStart.innerHTML = prevHtml;
+            btnAddStart.disabled = false;
+            savePath = inputSavePath.value.trim() || savePath;
+        }
 
         if (isPlaylistActive) {
             closeModal();
@@ -1366,15 +1380,24 @@ function setupEventListeners() {
             }
         } else if (url && savePath) {
             closeModal();
-            await window.api.addDownload(url, savePath, threads, grabbedQuality, false, grabbedReferer, grabbedUserAgent, grabbedEngine, false, chkDownloadSubtitles.checked);
+            await window.api.addDownload(url, savePath, threads, grabbedQuality, false, grabbedReferer, grabbedUserAgent, grabbedEngine, false, chkDownloadSubtitles.checked, null, fetchedSizeBytes);
         }
     });
 
     // Download later (add in idle state)
     btnAddLater.addEventListener('click', async () => {
         const url = inputUrl.value.trim();
-        const savePath = inputSavePath.value.trim();
+        let savePath = inputSavePath.value.trim();
         const threads = parseInt(selectThreads.value, 10);
+
+        if (!isPlaylistActive && url && !fetchedSizeBytes && sizeProbePromise) {
+            btnAddLater.disabled = true;
+            try {
+                await Promise.race([sizeProbePromise, new Promise(r => setTimeout(r, 12000))]);
+            } catch (_) {}
+            btnAddLater.disabled = false;
+            savePath = inputSavePath.value.trim() || savePath;
+        }
 
         if (isPlaylistActive) {
             closeModal();
@@ -1394,7 +1417,7 @@ function setupEventListeners() {
             }
         } else if (url && savePath) {
             closeModal();
-            await window.api.addDownload(url, savePath, threads, grabbedQuality, true, grabbedReferer, grabbedUserAgent, grabbedEngine, false, chkDownloadSubtitles.checked);
+            await window.api.addDownload(url, savePath, threads, grabbedQuality, true, grabbedReferer, grabbedUserAgent, grabbedEngine, false, chkDownloadSubtitles.checked, null, fetchedSizeBytes);
         }
     });
 
@@ -1698,40 +1721,50 @@ let sizeFetchTimeout = null;
 
 async function checkAndFetchMediaSize(url) {
     if (sizeFetchTimeout) clearTimeout(sizeFetchTimeout);
-    
-    currentSizeText = "Loading...";
+    fetchedSizeBytes = 0;
+
+    currentSizeText = "Detecting...";
     updateSidePanel(selectCategory.value, currentSizeText);
-    
-    sizeFetchTimeout = setTimeout(async () => {
-        try {
-            const res = await window.api.fetchMediaSize(url, grabbedQuality);
-            if (inputUrl.value.trim() !== url) return;
-            
-            if (res && res.success && res.size > 0) {
-                currentSizeText = formatBytes(res.size);
-                updateSidePanel(selectCategory.value, currentSizeText);
-                
-                const savePathVal = inputSavePath.value.trim();
-                const lastSlash = Math.max(savePathVal.lastIndexOf('\\'), savePathVal.lastIndexOf('/'));
-                const dir = lastSlash > -1 ? savePathVal.substring(0, lastSlash) : '';
-                const currentName = lastSlash > -1 ? savePathVal.substring(lastSlash + 1) : savePathVal;
-                
-                if (res.title && (currentName.startsWith('watch') || currentName.startsWith('download') || currentName === 'video.mp4')) {
-                    const ext = grabbedQuality === 'audio' ? 'mp3' : 'mp4';
-                    const cleanTitle = sanitizeFilename(res.title) + '.' + ext;
-                    inputSavePath.value = dir ? `${dir}\\${cleanTitle}` : cleanTitle;
+
+    sizeProbePromise = new Promise((resolve) => {
+        sizeFetchTimeout = setTimeout(async () => {
+            try {
+                const res = await window.api.fetchMediaSize(url, grabbedQuality, { referer: grabbedReferer, userAgent: grabbedUserAgent });
+                if (inputUrl.value.trim() !== url) { resolve(); return; }
+
+                if (res && res.engine) {
+                    grabbedEngine = res.engine;
                 }
-            } else {
-                currentSizeText = "Streaming";
-                updateSidePanel(selectCategory.value, currentSizeText);
+                if (res && res.success && res.size > 0) {
+                    fetchedSizeBytes = res.size;
+                    currentSizeText = formatBytes(res.size);
+                    updateSidePanel(selectCategory.value, currentSizeText);
+
+                    const savePathVal = inputSavePath.value.trim();
+                    const lastSlash = Math.max(savePathVal.lastIndexOf('\\'), savePathVal.lastIndexOf('/'));
+                    const dir = lastSlash > -1 ? savePathVal.substring(0, lastSlash) : '';
+                    const currentName = lastSlash > -1 ? savePathVal.substring(lastSlash + 1) : savePathVal;
+
+                    if (res.title && (currentName.startsWith('watch') || currentName.startsWith('download') || currentName === 'video.mp4')) {
+                        const ext = grabbedQuality === 'audio' ? 'mp3' : (isStreamUrl(url) || res.engine === 'ytdlp' ? 'mp4' : (getFileExtension(res.title) || 'mp4'));
+                        const baseTitle = sanitizeFilename(res.title);
+                        const cleanTitle = baseTitle.toLowerCase().endsWith(`.${ext}`) ? baseTitle : `${baseTitle}.${ext}`;
+                        inputSavePath.value = dir ? `${dir}\\${cleanTitle}` : cleanTitle;
+                    }
+                } else {
+                    currentSizeText = isStreamUrl(url) ? "Streaming" : "Unknown";
+                    updateSidePanel(selectCategory.value, currentSizeText);
+                }
+            } catch (e) {
+                if (inputUrl.value.trim() === url) {
+                    currentSizeText = isStreamUrl(url) ? "Streaming" : "Unknown";
+                    updateSidePanel(selectCategory.value, currentSizeText);
+                }
             }
-        } catch (e) {
-            if (inputUrl.value.trim() === url) {
-                currentSizeText = "Streaming";
-                updateSidePanel(selectCategory.value, currentSizeText);
-            }
-        }
-    }, 800);
+            resolve();
+        }, 450);
+    });
+    return sizeProbePromise;
 }
 
 function getFilenameFromUrl(urlText) {
@@ -3136,10 +3169,71 @@ if (btnProfileLogout) {
     });
 }
 
-// Pre-load navbar email at startup
+// Pre-load navbar email and yt-dlp engine version at startup
 window.addEventListener('DOMContentLoaded', () => {
     loadProfilePortal();
+    initYtdlpEngineUpdaterUI();
 });
+
+async function initYtdlpEngineUpdaterUI() {
+    const verEl = document.getElementById('ytdlp-current-version');
+    const statusEl = document.getElementById('ytdlp-update-status');
+    const btnUpdate = document.getElementById('btn-update-ytdlp');
+
+    if (window.api && window.api.getYtdlpVersion && verEl) {
+        try {
+            const res = await window.api.getYtdlpVersion();
+            verEl.innerText = (res && res.version) ? res.version : 'Bundled';
+        } catch (_) {
+            verEl.innerText = 'Bundled';
+        }
+    }
+
+    if (window.api && window.api.onYtdlpUpdateProgress) {
+        window.api.onYtdlpUpdateProgress((data) => {
+            if (!data) return;
+            if (data.status === 'downloading' && statusEl) {
+                statusEl.innerText = `Downloading latest yt-dlp update... ${data.percent || 0}%`;
+            } else if ((data.status === 'updated' || data.status === 'latest') && verEl && statusEl) {
+                if (data.version) verEl.innerText = data.version;
+                statusEl.innerText = data.status === 'updated'
+                    ? `Updated to latest yt-dlp (${data.version})!`
+                    : `Already running latest yt-dlp (${data.version}).`;
+            }
+        });
+    }
+
+    if (btnUpdate && window.api && window.api.updateYtdlpEngine) {
+        btnUpdate.addEventListener('click', async () => {
+            btnUpdate.disabled = true;
+            const prevHtml = btnUpdate.innerHTML;
+            btnUpdate.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking for updates...';
+            if (statusEl) statusEl.innerText = 'Connecting to yt-dlp GitHub releases...';
+            try {
+                const res = await window.api.updateYtdlpEngine();
+                if (res && res.success) {
+                    if (verEl && res.currentVersion) verEl.innerText = res.currentVersion;
+                    if (statusEl) {
+                        statusEl.innerText = res.updated
+                            ? `Updated yt-dlp from ${res.previousVersion || 'bundled'} to ${res.currentVersion}!`
+                            : `You already have the latest yt-dlp (${res.currentVersion}).`;
+                    }
+                    if (window.showToast) {
+                        window.showToast(res.updated ? `yt-dlp updated to ${res.currentVersion}` : `yt-dlp (${res.currentVersion}) is up to date`, 'success');
+                    }
+                } else {
+                    if (statusEl) statusEl.innerText = `Update failed: ${(res && res.error) || 'Network error'}`;
+                    if (window.showToast) window.showToast('Failed to update yt-dlp engine', 'danger');
+                }
+            } catch (e) {
+                if (statusEl) statusEl.innerText = `Update error: ${e.message}`;
+            } finally {
+                btnUpdate.disabled = false;
+                btnUpdate.innerHTML = prevHtml;
+            }
+        });
+    }
+}
 
 
 

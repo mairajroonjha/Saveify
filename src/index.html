@@ -355,6 +355,23 @@
                         </div>
                     </div>
 
+                    <!-- Engine Auto-Updater (yt-dlp) -->
+                    <div class="settings-card" id="card-engine-update">
+                        <h3><i class="fa-solid fa-microchip"></i> Video Engine (yt-dlp)</h3>
+                        <div class="form-group" style="margin-top: 10px; display: flex; flex-direction: column; gap: 10px; height: 100%; justify-content: space-between;">
+                            <div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                    <span style="font-size: 12px; color: var(--text-muted);">Installed Version:</span>
+                                    <span id="ytdlp-current-version" style="font-size: 12px; font-weight: 700; color: var(--accent-color); font-family: monospace;">Checking...</span>
+                                </div>
+                                <span id="ytdlp-update-status" class="input-helper" style="display: block; line-height: 1.4;">Saveify automatically checks for yt-dlp updates in the background so YouTube, Facebook, Instagram & TikTok keep working.</span>
+                            </div>
+                            <button id="btn-update-ytdlp" type="button" class="btn primary" style="width: 100%; justify-content: center; gap: 8px; padding: 10px; font-weight: 600;">
+                                <i class="fa-solid fa-arrows-rotate"></i> Check & Update yt-dlp Engine
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- About & Developer Info -->
                     <div class="settings-card" id="card-about">
                         <h3><i class="fa-solid fa-circle-info"></i> About & Developer</h3>

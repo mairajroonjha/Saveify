@@ -380,3 +380,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 });
+
+// Keep desktop app cookies fresh whenever user loads major media sites
+const SYNC_COOKIE_DOMAINS = ['youtube.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'twitter.com'];
+const lastDomainSyncMap = new Map();
+
+if (chrome.tabs && chrome.tabs.onUpdated) {
+    chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+        if (changeInfo.status !== 'complete' || !tab || !tab.url || !tab.url.startsWith('http')) return;
+        try {
+            const host = new URL(tab.url).hostname.toLowerCase();
+            const matched = SYNC_COOKIE_DOMAINS.find(d => host === d || host.endsWith('.' + d));
+            if (!matched) return;
+            const now = Date.now();
+            if (now - (lastDomainSyncMap.get(matched) || 0) < 30000) return;
+            lastDomainSyncMap.set(matched, now);
+            getCookieDetailsForUrl(tab.url, ({ netscape }) => {
+                if (netscape) {
+                    sendNativeMessage({ action: 'sync-cookies', payload: { netscapeCookies: netscape } }, () => {});
+                }
+            });
+        } catch (_) {}
+    });
+}
