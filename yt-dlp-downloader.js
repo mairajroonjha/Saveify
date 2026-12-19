@@ -462,32 +462,55 @@ class YtDlpDownloader extends EventEmitter {
         });
     }
 
+    getFallbackStrategies(targetUrl) {
+        const strategies = [{}];
+        if (this.isYouTubeUrl(targetUrl)) {
+            if (this.cookiesFile && fs.existsSync(this.cookiesFile)) {
+                strategies.push({ skipCookies: true });
+            }
+            strategies.push({ useJsRuntime: true });
+            if (this.hasFirefoxProfile()) {
+                strategies.push({ cookiesFromBrowser: 'firefox' });
+            }
+        }
+        return strategies;
+    }
+
     async getInfo(urlToProbe, targetQuality = null) {
         await this.ensureBinary();
         const targetUrl = urlToProbe || this.url;
         const qual = targetQuality || this.quality;
+        const strategies = this.getFallbackStrategies(targetUrl);
 
-        return new Promise((resolve, reject) => {
+        const spawnEnv = { ...process.env };
+        const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
+        spawnEnv[pathKey] = `${this.binDir}${path.delimiter}${spawnEnv[pathKey] || ''}`;
+
+        const runProbeAttempt = (attemptIndex) => new Promise((resolve, reject) => {
             const args = [
                 targetUrl,
                 '--dump-single-json',
                 '--no-warnings',
                 '-J'
             ];
-            this.appendRuntimeAndCookieArgs(args);
-            
-            const spawnEnv = { ...process.env };
-            const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
-            spawnEnv[pathKey] = `${this.binDir}${path.delimiter}${spawnEnv[pathKey] || ''}`;
-            
-            console.log('[YtDlpDownloader] Probing video info for:', targetUrl);
+            this.appendRuntimeAndCookieArgs(args, targetUrl, strategies[attemptIndex] || {});
+
+            console.log(`[YtDlpDownloader] Probing video info (attempt ${attemptIndex + 1}/${strategies.length}) for:`, targetUrl);
             const child = spawn(this.binPath, args, { env: spawnEnv });
             let stdoutData = '';
-            
+            let lastStderrError = '';
+
             child.stdout.on('data', chunk => stdoutData += chunk.toString());
-            
+            child.stderr.on('data', chunk => {
+                const text = chunk.toString();
+                const errLines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('ERROR:'));
+                if (errLines.length > 0) {
+                    lastStderrError = errLines[errLines.length - 1].replace(/^ERROR:\s*/, '');
+                }
+            });
+
             child.on('close', (code) => {
-                if (code === 0) {
+                if (code === 0 && stdoutData.trim()) {
                     try {
                         const parsed = JSON.parse(stdoutData);
                         const sizes = this.calculateParsedSizes(parsed, qual);
@@ -498,29 +521,155 @@ class YtDlpDownloader extends EventEmitter {
                             audioSize: sizes.audioSize,
                             title: sizes.title
                         });
+                        return;
                     } catch (e) {
                         console.error('[YtDlpDownloader] Error parsing probe JSON:', e);
                         reject(e);
+                        return;
                     }
+                }
+                if (attemptIndex + 1 < strategies.length) {
+                    console.warn(`[YtDlpDownloader] Probe attempt ${attemptIndex + 1} failed (${lastStderrError || code}), retrying...`);
+                    runProbeAttempt(attemptIndex + 1).then(resolve, reject);
                 } else {
-                    reject(new Error(`yt-dlp exited with code ${code}`));
+                    reject(new Error(lastStderrError || `yt-dlp exited with code ${code}`));
                 }
             });
-            
+
             child.on('error', (err) => reject(err));
         });
+
+        return runProbeAttempt(0);
     }
 
 
-    appendRuntimeAndCookieArgs(args) {
-        if (this.cookiesFile && fs.existsSync(this.cookiesFile)) {
+    isYouTubeUrl(targetUrl) {
+        const u = String(targetUrl || '').toLowerCase();
+        return u.includes('youtube.com') || u.includes('youtu.be');
+    }
+
+    hasFirefoxProfile() {
+        try {
+            if (process.platform === 'win32' && process.env.APPDATA) {
+                return fs.existsSync(path.join(process.env.APPDATA, 'Mozilla', 'Firefox', 'Profiles'));
+            }
+            if (process.platform === 'darwin') {
+                return fs.existsSync(path.join(require('os').homedir(), 'Library', 'Application Support', 'Firefox', 'Profiles'));
+            }
+        } catch (_) {}
+        return false;
+    }
+
+    appendRuntimeAndCookieArgs(args, targetUrl = this.url, opts = {}) {
+        if (opts.cookiesFromBrowser) {
+            args.push('--cookies-from-browser', opts.cookiesFromBrowser);
+        } else if (!opts.skipCookies && this.cookiesFile && fs.existsSync(this.cookiesFile)) {
             args.push('--cookies', this.cookiesFile);
         }
-        try {
-            const { execFileSync } = require('child_process');
-            execFileSync(process.platform === 'win32' ? 'where' : 'which', ['node'], { stdio: 'ignore', timeout: 1500 });
-            args.push('--js-runtimes', 'node');
-        } catch (_) {}
+
+        if (this.isYouTubeUrl(targetUrl)) {
+            if (opts.useJsRuntime) {
+                args.push('--extractor-args', 'youtube:player_client=tv,web');
+                try {
+                    const { execFileSync } = require('child_process');
+                    execFileSync(process.platform === 'win32' ? 'where' : 'which', ['node'], { stdio: 'ignore', timeout: 1500 });
+                    args.push('--js-runtimes', 'node');
+                } catch (_) {}
+            } else {
+                // Prefer visionos / tv clients over web+node
+                // so YouTube does not trigger web-client bot checks on anonymous/rotated cookies
+                args.push('--extractor-args', 'youtube:player_client=visionos,tv');
+            }
+        }
+    }
+
+    buildDownloadArgs(opts = {}) {
+        const args = [this.url];
+
+        if (this.quality === 'subtitles') {
+            args.push(
+                '--skip-download',
+                '--write-subs',
+                '--write-auto-subs',
+                '--convert-subs', 'srt',
+                '--sub-langs', 'en,ur,hi'
+            );
+        } else if (this.quality === 'audio') {
+            args.push(
+                '-f', 'bestaudio/best',
+                '--extract-audio',
+                '--audio-format', 'mp3',
+                '--audio-quality', '0'
+            );
+        } else if (this.quality === '2160p') {
+            args.push('-f', 'bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best', '--merge-output-format', 'mp4');
+        } else if (this.quality === '1440p') {
+            args.push('-f', 'bestvideo[height<=1440][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best', '--merge-output-format', 'mp4');
+        } else if (this.quality === '1080p') {
+            args.push('-f', 'bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best', '--merge-output-format', 'mp4');
+        } else if (this.quality === '720p') {
+            args.push('-f', 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best', '--merge-output-format', 'mp4');
+        } else if (this.quality === '480p') {
+            args.push('-f', 'bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best[height<=480]/best', '--merge-output-format', 'mp4');
+        } else if (this.quality === '360p') {
+            args.push('-f', 'bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=360]+bestaudio/best[height<=360]/best', '--merge-output-format', 'mp4');
+        } else if (this.quality === '240p') {
+            args.push('-f', 'bestvideo[height<=240][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=240]+bestaudio/best[height<=240]/best', '--merge-output-format', 'mp4');
+        } else if (this.quality === '144p') {
+            args.push('-f', 'bestvideo[height<=144][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=144]+bestaudio/best[height<=144]/best', '--merge-output-format', 'mp4');
+        } else {
+            // Default: prefer native mp4+m4a with safe merged/single-stream fallbacks
+            args.push('-f', 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/bestvideo/best', '--merge-output-format', 'mp4');
+        }
+
+        if (this.quality !== 'subtitles' && this.downloadSubtitles) {
+            args.push(
+                '--write-subs',
+                '--write-auto-subs',
+                '--convert-subs', 'srt',
+                '--sub-langs', 'en,ur,hi'
+            );
+        }
+
+        let outputTemplate = this.savePath;
+        if (this.quality === 'subtitles') {
+            const ext = path.extname(this.savePath);
+            if (ext.toLowerCase() === '.srt') {
+                outputTemplate = this.savePath.substring(0, this.savePath.length - ext.length);
+            }
+        }
+
+        args.push(
+            '-o', outputTemplate,
+            '--newline',
+            '--no-playlist',
+            '--ignore-errors',
+            '--no-check-certificates'
+        );
+
+        this.appendRuntimeAndCookieArgs(args, this.url, opts);
+
+        if (!this.isYouTubeUrl(this.url)) {
+            args.push('--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+        }
+
+        if (this.referer) {
+            args.push('--referer', this.referer);
+        } else if (this.url.includes('facebook.com') || this.url.includes('fb.watch') || this.url.includes('fb.com')) {
+            args.push('--referer', 'https://www.facebook.com/');
+        } else if (this.url.includes('instagram.com')) {
+            args.push('--referer', 'https://www.instagram.com/');
+        } else if (this.url.includes('tiktok.com')) {
+            args.push('--referer', 'https://www.tiktok.com/');
+        } else if (this.url.includes('twitter.com') || this.url.includes('x.com')) {
+            args.push('--referer', 'https://x.com/');
+        }
+
+        if (this.rateLimit) {
+            args.push('--limit-rate', `${this.rateLimit}K`);
+        }
+
+        return args;
     }
 
     async start(resume = false) {
@@ -541,194 +690,121 @@ class YtDlpDownloader extends EventEmitter {
             }
 
             // Skip redundant --dump-single-json pre-scrape (yt-dlp prints exact total size in live download progress within 1s)
-            
+
             this.status = 'downloading';
             this.emit('status', this.status);
-
-            // Configure yt-dlp arguments
-            // Configure yt-dlp arguments based on selected quality
-            const args = [this.url];
-
-            if (this.quality === 'subtitles') {
-                args.push(
-                    '--skip-download',
-                    '--write-subs',
-                    '--write-auto-subs',
-                    '--convert-subs', 'srt',
-                    '--sub-langs', 'en,ur,hi'
-                );
-            } else if (this.quality === 'audio') {
-                args.push(
-                    '-f', 'bestaudio/best',
-                    '--extract-audio',
-                    '--audio-format', 'mp3',
-                    '--audio-quality', '0'
-                );
-            } else if (this.quality === '2160p') {
-                args.push('-f', 'bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best', '--merge-output-format', 'mp4');
-            } else if (this.quality === '1440p') {
-                args.push('-f', 'bestvideo[height<=1440][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best', '--merge-output-format', 'mp4');
-            } else if (this.quality === '1080p') {
-                args.push('-f', 'bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best', '--merge-output-format', 'mp4');
-            } else if (this.quality === '720p') {
-                args.push('-f', 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best', '--merge-output-format', 'mp4');
-            } else if (this.quality === '480p') {
-                args.push('-f', 'bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best[height<=480]/best', '--merge-output-format', 'mp4');
-            } else if (this.quality === '360p') {
-                args.push('-f', 'bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=360]+bestaudio/best[height<=360]/best', '--merge-output-format', 'mp4');
-            } else if (this.quality === '240p') {
-                args.push('-f', 'bestvideo[height<=240][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=240]+bestaudio/best[height<=240]/best', '--merge-output-format', 'mp4');
-            } else if (this.quality === '144p') {
-                args.push('-f', 'bestvideo[height<=144][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=144]+bestaudio/best[height<=144]/best', '--merge-output-format', 'mp4');
-            } else {
-                // Default: prefer native mp4+m4a with safe merged/single-stream fallbacks
-                args.push('-f', 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/bestvideo/best', '--merge-output-format', 'mp4');
-            }
-
-            if (this.quality !== 'subtitles' && this.downloadSubtitles) {
-                args.push(
-                    '--write-subs',
-                    '--write-auto-subs',
-                    '--convert-subs', 'srt',
-                    '--sub-langs', 'en,ur,hi'
-                );
-            }
-
-            let outputTemplate = this.savePath;
-            if (this.quality === 'subtitles') {
-                const ext = path.extname(this.savePath);
-                if (ext.toLowerCase() === '.srt') {
-                    outputTemplate = this.savePath.substring(0, this.savePath.length - ext.length);
-                }
-            }
-
-            args.push(
-                '-o', outputTemplate,
-                '--newline',
-                '--no-playlist',
-                '--ignore-errors',
-                '--no-check-certificates'
-            );
-
-            this.appendRuntimeAndCookieArgs(args);
-
-            if (!this.url.includes('youtube.com') && !this.url.includes('youtu.be')) {
-                args.push('--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
-            }
-
-            if (this.referer) {
-                args.push('--referer', this.referer);
-            } else if (this.url.includes('facebook.com') || this.url.includes('fb.watch') || this.url.includes('fb.com')) {
-                args.push('--referer', 'https://www.facebook.com/');
-            } else if (this.url.includes('instagram.com')) {
-                args.push('--referer', 'https://www.instagram.com/');
-            } else if (this.url.includes('tiktok.com')) {
-                args.push('--referer', 'https://www.tiktok.com/');
-            } else if (this.url.includes('twitter.com') || this.url.includes('x.com')) {
-                args.push('--referer', 'https://x.com/');
-            }
-
-            if (this.rateLimit) {
-                args.push('--limit-rate', `${this.rateLimit}K`);
-            }
 
             // Inject binDir into PATH so that yt-dlp can locate ffmpeg and ffprobe natively
             const spawnEnv = { ...process.env };
             const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
             spawnEnv[pathKey] = `${this.binDir}${path.delimiter}${spawnEnv[pathKey] || ''}`;
 
-            console.log('Spawning yt-dlp:', this.binPath, args.join(' '));
-            this.childProcess = spawn(this.binPath, args, { env: spawnEnv });
-            let lastStderrError = '';
+            const fallbackStrategies = this.getFallbackStrategies(this.url);
 
-            this.childProcess.stdout.on('data', (data) => {
-                const lines = data.toString().split(/\r?\n|\r/);
-                for (const rawLine of lines) {
-                    const line = rawLine.trim();
-                    if (line) this.parseOutput(line);
-                }
-            });
-
-            this.childProcess.stderr.on('data', (data) => {
-                const text = data.toString();
-                console.warn('[yt-dlp stderr]:', text);
-                const errLines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('ERROR:'));
-                if (errLines.length > 0) {
-                    lastStderrError = errLines[errLines.length - 1].replace(/^ERROR:\s*/, '');
-                }
-            });
-
-            this.childProcess.on('close', (code) => {
+            const runAttempt = (attemptIndex) => {
                 if (this.isKilled) return;
+                const args = this.buildDownloadArgs(fallbackStrategies[attemptIndex] || {});
+                console.log(`Spawning yt-dlp (attempt ${attemptIndex + 1}/${fallbackStrategies.length}):`, this.binPath, args.join(' '));
+                this.childProcess = spawn(this.binPath, args, { env: spawnEnv });
+                let lastStderrError = '';
 
-                // Check if final path exists, if not, fall back to initialSavePath or scan for alternative extensions
-                if (!fs.existsSync(this.savePath) && this.initialSavePath && fs.existsSync(this.initialSavePath)) {
-                    this.savePath = this.initialSavePath;
-                    this.emit('filePathChanged', this.savePath);
-                }
-                if (!fs.existsSync(this.savePath)) {
-                    const refPath = this.initialSavePath || this.savePath;
-                    const dir = path.dirname(refPath);
-                    const ext = path.extname(refPath);
-                    const baseName = path.basename(refPath, ext);
-                    
-                    if (fs.existsSync(dir)) {
-                        if (this.quality === 'subtitles') {
-                            const files = fs.readdirSync(dir);
-                            const matchSub = files.find(f => f.startsWith(baseName + '.') && f.endsWith('.srt'));
-                            if (matchSub) {
-                                try {
-                                    fs.renameSync(path.join(dir, matchSub), this.savePath);
-                                    console.log(`[yt-dlp] Renamed subtitle file ${matchSub} to ${this.savePath}`);
-                                } catch (e) {
-                                    console.error('Failed to rename subtitle file:', e);
+                this.childProcess.stdout.on('data', (data) => {
+                    const lines = data.toString().split(/\r?\n|\r/);
+                    for (const rawLine of lines) {
+                        const line = rawLine.trim();
+                        if (line) this.parseOutput(line);
+                    }
+                });
+
+                this.childProcess.stderr.on('data', (data) => {
+                    const text = data.toString();
+                    console.warn('[yt-dlp stderr]:', text);
+                    const errLines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('ERROR:'));
+                    if (errLines.length > 0) {
+                        lastStderrError = errLines[errLines.length - 1].replace(/^ERROR:\s*/, '');
+                    }
+                });
+
+                this.childProcess.on('close', (code) => {
+                    if (this.isKilled) return;
+
+                    // Check if final path exists, if not, fall back to initialSavePath or scan for alternative extensions
+                    if (!fs.existsSync(this.savePath) && this.initialSavePath && fs.existsSync(this.initialSavePath)) {
+                        this.savePath = this.initialSavePath;
+                        this.emit('filePathChanged', this.savePath);
+                    }
+                    if (!fs.existsSync(this.savePath)) {
+                        const refPath = this.initialSavePath || this.savePath;
+                        const dir = path.dirname(refPath);
+                        const ext = path.extname(refPath);
+                        const baseName = path.basename(refPath, ext);
+
+                        if (fs.existsSync(dir)) {
+                            if (this.quality === 'subtitles') {
+                                const files = fs.readdirSync(dir);
+                                const matchSub = files.find(f => f.startsWith(baseName + '.') && f.endsWith('.srt'));
+                                if (matchSub) {
+                                    try {
+                                        fs.renameSync(path.join(dir, matchSub), this.savePath);
+                                        console.log(`[yt-dlp] Renamed subtitle file ${matchSub} to ${this.savePath}`);
+                                    } catch (e) {
+                                        console.error('Failed to rename subtitle file:', e);
+                                    }
                                 }
-                            }
-                        } else {
-                            const files = fs.readdirSync(dir);
-                            const matchFile = files.find(f => {
-                                const fExt = path.extname(f).toLowerCase();
-                                const fBase = path.basename(f, fExt);
-                                return fBase === baseName && ['.mp4', '.mkv', '.webm', '.avi', '.mp3', '.m4a', '.wav', '.flac', '.ogg'].includes(fExt);
-                            });
-                            
-                            if (matchFile) {
-                                const newPath = path.join(dir, matchFile);
-                                console.log(`[yt-dlp] File at original path didn't exist, found matching file: ${newPath}`);
-                                this.savePath = newPath;
-                                this.emit('filePathChanged', newPath);
+                            } else {
+                                const files = fs.readdirSync(dir);
+                                const matchFile = files.find(f => {
+                                    const fExt = path.extname(f).toLowerCase();
+                                    const fBase = path.basename(f, fExt);
+                                    return fBase === baseName && ['.mp4', '.mkv', '.webm', '.avi', '.mp3', '.m4a', '.wav', '.flac', '.ogg'].includes(fExt);
+                                });
+
+                                if (matchFile) {
+                                    const newPath = path.join(dir, matchFile);
+                                    console.log(`[yt-dlp] File at original path didn't exist, found matching file: ${newPath}`);
+                                    this.savePath = newPath;
+                                    this.emit('filePathChanged', newPath);
+                                }
                             }
                         }
                     }
-                }
 
-                const minSize = this.quality === 'subtitles' ? 0 : 1024;
-                const fileExists = fs.existsSync(this.savePath) && fs.statSync(this.savePath).size > minSize;
+                    const minSize = this.quality === 'subtitles' ? 0 : 1024;
+                    const fileExists = fs.existsSync(this.savePath) && fs.statSync(this.savePath).size > minSize;
 
-                if (code === 0 || fileExists) {
-                    if (code !== 0) {
-                        console.warn(`[yt-dlp] exited with code ${code} but save file exists. Treating as completed.`);
+                    if (code === 0 || fileExists) {
+                        if (code !== 0) {
+                            console.warn(`[yt-dlp] exited with code ${code} but save file exists. Treating as completed.`);
+                        }
+                        this.percentage = 100;
+                        this.downloaded = this.totalSize;
+                        this.emit('progress', {
+                            downloaded: this.totalSize,
+                            total: this.totalSize,
+                            percentage: 100,
+                            speed: 0,
+                            timeRemaining: 0,
+                            statusDetail: 'Completed'
+                        });
+                        this.status = 'completed';
+                        this.emit('status', this.status);
+                        this.emit('completed');
+                    } else if (attemptIndex + 1 < fallbackStrategies.length && /not a bot|sign in|cookies|requested format/i.test(lastStderrError || '')) {
+                        console.warn(`[yt-dlp] Attempt ${attemptIndex + 1} failed ("${lastStderrError}"), retrying with fallback strategy...`);
+                        runAttempt(attemptIndex + 1);
+                    } else {
+                        this.status = 'failed';
+                        this.emit('status', this.status);
+                        const isBotBlocked = /not a bot|sign in to confirm/i.test(lastStderrError || '');
+                        const detail = isBotBlocked
+                            ? 'YouTube bot check blocked this download. Open the video in Chrome/Edge with the Saveify Extension enabled, then retry.'
+                            : (lastStderrError ? `: ${lastStderrError}` : '');
+                        this.emit('error', new Error(isBotBlocked ? detail : `yt-dlp exited with code ${code}${detail}`));
                     }
-                    this.percentage = 100;
-                    this.downloaded = this.totalSize;
-                    this.emit('progress', {
-                        downloaded: this.totalSize,
-                        total: this.totalSize,
-                        percentage: 100,
-                        speed: 0,
-                        timeRemaining: 0,
-                        statusDetail: 'Completed'
-                    });
-                    this.status = 'completed';
-                    this.emit('status', this.status);
-                    this.emit('completed');
-                } else {
-                    this.status = 'failed';
-                    this.emit('status', this.status);
-                    const detail = lastStderrError ? `: ${lastStderrError}` : '';
-                    this.emit('error', new Error(`yt-dlp exited with code ${code}${detail}`));
-                }
-            });
+                });
+            };
+
+            runAttempt(0);
 
         } catch (err) {
             this.status = 'failed';

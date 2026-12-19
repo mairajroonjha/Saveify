@@ -909,7 +909,7 @@ async function fetchVideoFormatsAndSizes(url) {
             '--no-warnings',
             '-J'
         ];
-        dummy.appendRuntimeAndCookieArgs(args);
+        dummy.appendRuntimeAndCookieArgs(args, url);
         
         const spawnEnv = { ...process.env };
         const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
@@ -2031,6 +2031,7 @@ ipcMain.handle('fetch-playlist-metadata', async (event, url) => {
             '--dump-single-json',
             '--no-warnings'
         ];
+        dummy.appendRuntimeAndCookieArgs(args, url);
         
         const spawnEnv = { ...process.env };
         const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
